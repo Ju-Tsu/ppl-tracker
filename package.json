@@ -1,0 +1,11 @@
+{
+  "name": "ppl-tracker",
+  "private": true,
+  "scripts": {
+    "test": "node tests/app.test.js && node tests/agent.test.js && node tests/worker.test.mjs",
+    "serve": "npx serve -l 5173 ."
+  },
+  "devDependencies": {
+    "jsdom": "^25.0.0"
+  }
+}

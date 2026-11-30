@@ -1,0 +1,803 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>PPL трекер</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0c0d0e;--card:#1b1c1e;--card2:#26272a;--line:#303236;--ink:#f3f3f1;--mute:#9b9da2;--green:#3f7a5a;--green2:#4f9a72;--blue:#5b97ff;--bluebg:#172338;--red:#e5392b;--amber:#f2b45a;
+--st:max(var(--tg-safe-area-inset-top,0px),env(safe-area-inset-top,0px));--sb:max(var(--tg-safe-area-inset-bottom,0px),env(safe-area-inset-bottom,0px))}
+*{box-sizing:border-box;min-width:0}
+html,body{background:var(--bg)}
+body{margin:0;color:var(--ink);font:16px/1.5 Manrope,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent;padding-top:calc(var(--st) + var(--tg-content-safe-area-inset-top,0px))}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+a{color:inherit}
+.top{display:flex;justify-content:space-between;align-items:center;max-width:720px;margin:0 auto;padding:12px 16px 0}
+.top b{font-weight:800}
+.top .icon{width:40px;height:40px}
+main{max-width:720px;margin:0 auto;padding:8px 16px calc(160px + var(--sb))}
+h1{font-size:clamp(28px,6vw,38px);line-height:1.08;margin:6px 0 4px;font-weight:800;text-wrap:balance}
+h2{font-size:22px;line-height:1.2;margin:0;font-weight:700;text-wrap:balance}
+h3{font-size:18px;line-height:1.25;margin:0;font-weight:700}
+.sub,.mut{color:var(--mute);margin:0;font-size:14px}
+.meta{color:var(--mute);margin:6px 0 0;font-size:15px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.ph{margin:8px 0 18px}
+.day,.exc,.card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:18px;margin-bottom:14px}
+.dh{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+.tag{flex:none;background:var(--bluebg);color:var(--blue);font-weight:700;font-size:15px;padding:7px 12px;border-radius:12px}
+.db{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:14px;align-items:end;margin-top:10px}
+.map svg{width:100%;max-height:230px;display:block}
+.act{display:grid;gap:10px}
+.mus{margin:0;color:var(--mute);font-size:14px}
+.go{background:var(--green);color:#fff;font-weight:700;border-radius:18px;min-height:52px;padding:10px 18px;display:flex;align-items:center;justify-content:center;gap:10px;font-size:17px;width:100%}
+.go:active{background:var(--green2)}
+.go:disabled{opacity:.5}
+.ghost{background:var(--card2);border-radius:14px;min-height:44px;padding:8px 16px;font-weight:600;width:100%;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.ghost.sm{width:auto;min-height:40px;font-size:14px}
+.danger{color:#ff7a6e}
+.add{width:100%;min-height:52px;border:1.5px dashed var(--line);border-radius:18px;color:var(--mute);font-weight:700;margin:2px 0 14px}
+.fin{display:grid;gap:10px;margin-top:6px}
+.resume{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--green);border-radius:18px;padding:14px 18px;margin-bottom:14px;text-decoration:none;font-weight:700}
+.body path{stroke:#ececec;stroke-width:.7;stroke-linejoin:round}
+.body .dk{fill:#3b3c40}.body .hd{fill:var(--bg)}
+.body .ln path{fill:none;stroke:#ececec;stroke-width:.5;pointer-events:none}
+.click path[data-m]{cursor:pointer}
+.wh{display:grid;grid-template-columns:minmax(0,1fr) 120px;gap:12px;align-items:center;margin:4px 0 16px}
+.exc header{display:flex;justify-content:space-between;gap:10px}
+.icon{width:40px;height:40px;border-radius:12px;background:var(--card2);flex:none;font-size:18px;line-height:1;display:inline-grid;place-items:center}
+.icon:disabled{opacity:.3}
+.tip{margin:8px 0 4px;font-size:14px;color:#c9cacd;background:var(--card2);border-radius:12px;padding:8px 12px}
+.sets{width:100%;border-collapse:separate;border-spacing:0 6px;margin-top:6px;table-layout:fixed}
+.sets th{font-size:12px;color:var(--mute);font-weight:600;text-align:center;padding:0 2px}
+.sets td{text-align:center;padding:0 3px;font-variant-numeric:tabular-nums}
+.sets td:first-child{border-radius:10px 0 0 10px;color:var(--mute)}
+.sets td:last-child{border-radius:0 10px 10px 0}
+.sets .prev{color:var(--mute);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sets tr.done td{background:rgba(63,122,90,.28)}
+.sets input{width:100%;height:44px;border:0;border-radius:10px;background:var(--card2);text-align:center;font-size:16px;font-weight:700}
+.sets input::placeholder{color:#6f7176;font-weight:600}
+.chk{width:44px;height:44px;border-radius:10px;background:var(--card2);display:grid;place-items:center;color:var(--mute)}
+tr.done .chk{background:var(--green2);color:#fff}
+.srow{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:14px}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:12px}
+.tile b{display:block;font-size:clamp(20px,5vw,28px);font-weight:800;line-height:1.1;white-space:nowrap}
+.tile span{font-size:13px;color:var(--mute)}
+.fig{position:relative;min-height:220px;margin-top:10px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.ct{fill:var(--mute);font-size:13px}
+select{background:var(--card2);border:0;border-radius:12px;min-height:44px;padding:0 12px;font-size:16px;max-width:100%}
+.chead{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+details.hs{background:var(--card);border:1px solid var(--line);border-radius:18px;margin-bottom:10px}
+details.hs summary{list-style:none;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:14px 16px;cursor:pointer}
+details.hs summary::-webkit-details-marker{display:none}
+summary div{display:grid}
+.chev{width:10px;height:10px;border-right:2px solid var(--mute);border-bottom:2px solid var(--mute);transform:rotate(45deg);flex:none}
+details[open] .chev{transform:rotate(225deg)}
+details.hs ul{list-style:none;margin:0;padding:0 16px 8px}
+details.hs li{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid var(--line);font-size:15px}
+details.hs li .mut{text-align:right}
+details.hs .srow{padding:0 16px 14px}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:4px 0 10px;scrollbar-width:none}
+.chip{flex:none;background:var(--card2);border-radius:999px;min-height:40px;padding:0 14px;font-size:14px;font-weight:600;color:#cfd0d3}
+.chip.on{background:var(--ink);color:var(--bg)}
+.libmap{max-width:340px;margin:0 auto 6px}
+.libmap svg{width:100%}
+.li{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px 16px;margin-bottom:10px}
+.li .lt{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.ctag{font-size:12px;font-weight:700;color:var(--blue);background:var(--bluebg);border-radius:8px;padding:3px 8px;flex:none}
+.li p{margin:4px 0 0;font-size:14px}
+.gh{font-size:13px;color:var(--mute);font-weight:700;margin:18px 0 8px}
+.empty{text-align:center;padding:24px 10px;color:var(--mute)}
+.set label{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:12px 0}
+.set input{background:var(--card2);border:0;border-radius:12px;min-height:44px;padding:0 12px;font-size:16px;width:7em;text-align:right}
+.set input.wide{width:100%;text-align:left}
+.coach{background:linear-gradient(160deg,#1f2a24,#1b1c1e 60%);border:1px solid #2f4a3c;border-radius:22px;padding:18px;margin-bottom:14px}
+.ch{font-size:clamp(26px,6vw,34px);font-weight:800;line-height:1.1;margin:4px 0 6px}
+.cp{margin:0 0 12px;color:#d6d8d4}
+.dots{display:flex;align-items:center;gap:6px;margin-bottom:14px}
+.dots i{width:28px;height:8px;border-radius:4px;background:#34363a}.dots i.on{background:var(--green2)}
+.dots span{font-size:13px;color:var(--mute);margin-left:4px}
+.aq{display:flex;gap:8px;margin-top:12px}
+.aq input{flex:1;min-height:44px;border:0;border-radius:12px;background:var(--card2);padding:0 12px;font-size:16px}
+.cout{white-space:pre-wrap;margin:10px 0 0;background:var(--card2);border-radius:14px;padding:12px 14px;font-size:15px}
+.dnav{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:6px 0 14px}
+.dnav b{font-size:18px}
+.kc{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.kc b{font-size:clamp(34px,9vw,46px);font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+.bar{height:10px;border-radius:5px;background:#2f3034;overflow:hidden;margin:8px 0 2px}
+.bar i{display:block;height:100%;border-radius:5px;background:var(--green2)}
+.bar.over i{background:var(--red)}
+.macros{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:14px}
+.macros div{font-size:13px;color:var(--mute)}
+.macros b{display:block;color:var(--ink);font-size:17px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.fe{display:grid;grid-template-columns:minmax(0,1fr) auto 40px;gap:10px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
+.fe:first-child{border-top:0}
+.fe .r{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.fe .r b{display:block}
+.wk{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;align-items:end;height:110px;margin-top:10px}
+.wk div{display:grid;gap:4px;justify-items:center;font-size:11px;color:var(--mute);height:100%;align-content:end}
+.wk i{display:block;width:100%;max-width:30px;border-radius:6px 6px 2px 2px;background:var(--green2);min-height:2px}
+.wk i.over{background:var(--amber)}
+.wk i.today{outline:2px solid var(--ink)}
+.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0 14px}
+.three .ghost{flex-direction:column;gap:4px;min-height:64px;font-size:13px;padding:8px}
+.nav{position:fixed;left:0;right:0;bottom:0;background:rgba(12,13,14,.95);backdrop-filter:blur(12px);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(6,1fr);padding:6px 4px calc(6px + var(--sb));z-index:5}
+.nav a{display:grid;justify-items:center;gap:2px;text-decoration:none;color:var(--mute);font-size:11px;font-weight:600;padding:6px 0;border-radius:12px;position:relative}
+.nav a.on{color:var(--ink)}
+.nav a.live::after{content:"";position:absolute;top:5px;left:calc(50% + 9px);width:8px;height:8px;border-radius:50%;background:var(--red)}
+.rest{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(72px + var(--sb));width:min(688px,calc(100% - 24px));background:#232427;border:1px solid var(--line);border-radius:18px;padding:10px 10px 10px 16px;display:flex;align-items:center;gap:8px;z-index:6;overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.rest[hidden]{display:none}
+.rest span{color:var(--mute);font-size:14px}
+.rest b{font-size:22px;font-variant-numeric:tabular-nums;margin-right:auto}
+.rest button{background:var(--card2);border-radius:10px;min-height:40px;padding:0 10px;font-size:14px;font-weight:700}
+.rest.over{border-color:var(--green2)}
+.rbar{position:absolute;left:0;right:0;bottom:0;height:3px}
+.rbar i{display:block;height:100%;background:var(--green2);width:100%}
+.sheet{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:10;display:flex;align-items:flex-end;justify-content:center}
+.sheet[hidden]{display:none}
+.panel{background:#161719;border:1px solid var(--line);border-radius:24px 24px 0 0;width:min(720px,100%);max-height:88vh;overflow-y:auto;padding:18px 16px calc(18px + var(--sb));animation:up .22s ease-out}
+@keyframes up{from{transform:translateY(30px);opacity:0}}
+@media(prefers-reduced-motion:reduce){.panel{animation:none}}
+.ph2{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:10px}
+.panel input:not([type=file]):not([type=checkbox]),.panel textarea,.panel select{width:100%;background:var(--card2);border:0;border-radius:12px;min-height:46px;padding:10px 12px;font-size:16px}
+.panel textarea{min-height:120px;font-size:15px}
+.fl{display:grid;gap:6px;font-size:14px;color:var(--mute);margin-bottom:12px}
+.g4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.g4 .fl input{text-align:center;padding:8px 4px}
+.chkl{display:flex;align-items:center;gap:10px;font-size:15px;margin:4px 0 14px}
+.chkl input{width:22px;height:22px}
+.er{display:grid;grid-template-columns:minmax(0,1fr) 54px 68px 36px 36px;gap:6px;align-items:end;padding:10px 0;border-top:1px solid var(--line)}
+.er .en{display:grid;align-self:center}
+.er label{display:grid;font-size:12px;color:var(--mute);gap:2px}
+.er input{min-height:40px!important;text-align:center;padding:4px!important}
+.er .icon{width:36px;height:36px}
+.pi{display:grid;text-align:left;width:100%;padding:12px 4px;border-top:1px solid var(--line)}
+.askm{font-size:18px;font-weight:600;margin:6px 0 16px}
+.note{font-size:13px;color:var(--mute);background:var(--card2);border-radius:12px;padding:10px 12px;margin:0 0 12px}
+.toast{position:fixed;top:calc(14px + var(--st));left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-weight:600;font-size:14px;z-index:20;max-width:calc(100% - 24px)}
+.toast[hidden]{display:none}
+.agw{display:flex;align-items:center;gap:10px}.agw>div{flex:1;display:grid}.agw b{font-size:20px}
+.agw input{width:5.5em;min-height:40px;border:0;border-radius:12px;background:var(--card2);padding:0 10px;font-size:16px;text-align:center}
+.chat{display:grid;gap:10px;margin:14px 0}
+.msg{white-space:pre-wrap;border-radius:18px;padding:11px 14px;font-size:15px;max-width:92%}
+.msg.u{background:var(--green);color:#fff;justify-self:end;border-bottom-right-radius:6px}
+.msg.a{background:var(--card);justify-self:start;border-bottom-left-radius:6px}
+.msg.busy{color:var(--mute)}
+.act{white-space:normal;background:var(--card2);border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-top:10px;font-size:14px}
+.act p{margin:4px 0 0;color:var(--mute)}.act ul{margin:6px 0 0;padding-left:18px;color:var(--mute)}
+.act .go{min-height:40px;width:auto;font-size:15px;border-radius:14px}
+.ain{display:flex;gap:8px;align-items:flex-end;margin-top:10px}
+.ain textarea{flex:1;min-height:48px;max-height:160px;border:0;border-radius:14px;background:var(--card2);padding:12px;font-size:16px;resize:vertical}
+.ain .go{width:52px;min-height:48px;padding:0;flex:none}
+.loading{display:grid;place-items:center;min-height:60vh;color:var(--mute)}
+@media(max-width:420px){.day,.exc,.card{padding:14px}.go{font-size:16px}.wh{grid-template-columns:minmax(0,1fr) 96px}.tile{padding:10px}}
+</style>
+</head>
+<body>
+<div class="top"><b id="ttl">PPL трекер</b><a class="icon" href="#settings" aria-label="Настройки"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg></a></div>
+<main id="app"><div class="loading">Загружаю данные…</div></main>
+<div class="rest" id="rest" hidden><span>Отдых</span><b id="rtime">0:00</b><button data-act="rest-">−15</button><button data-act="rest+">+15</button><button data-act="restskip">Стоп</button><div class="rbar"><i id="rfill"></i></div></div>
+<nav class="nav" id="nav">
+<a href="#program" data-v="program"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Программа</a>
+<a href="#workout" data-v="workout"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6.5 6.5l11 11M3.5 9.5l6-6M14.5 20.5l6-6M2 13l2-2M20 13l2-2"/></svg>Тренировка</a>
+<a href="#food" data-v="food"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7 3v8a2 2 0 0 0 4 0V3M9 11v10M17 3c-2 2-3 5-3 8h3v10"/></svg>Питание</a>
+<a href="#history" data-v="history"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 19V5M4 19h16M8 15l4-5 3 3 5-6"/></svg>Прогресс</a>
+<a href="#library" data-v="library"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="5" r="2.5"/><path d="M5 9h14M12 9v6M9 21l3-6 3 6"/></svg>Упражнения</a>
+<a href="#agent" data-v="agent"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5" stroke-linecap="round"/></svg>Тренер</a>
+</nav>
+<input type="file" id="photo" accept="image/*" hidden>
+<div class="sheet" id="sheet" hidden><div class="panel" id="panel"></div></div>
+<div class="toast" id="toast" hidden></div>
+<script>
+{
+/* ============ базовое ============ */
+const tg=window.Telegram&&window.Telegram.WebApp&&window.Telegram.WebApp.initData?window.Telegram.WebApp:null;
+const tgv=v=>!!(tg&&tg.isVersionAtLeast&&tg.isVersionAtLeast(v));
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num=v=>parseFloat(String(v).replace(',','.'));
+const hap=(k,t)=>{try{if(!tgv('6.1'))return;k==='n'?tg.HapticFeedback.notificationOccurred(t):k==='s'?tg.HapticFeedback.selectionChanged():tg.HapticFeedback.impactOccurred(t||'light')}catch(e){}};
+if(tg){try{tg.ready();tg.expand();if(tgv('6.1')){tg.setHeaderColor('#0c0d0e');tg.setBackgroundColor('#0c0d0e')}if(tgv('7.10'))tg.setBottomBarColor('#0c0d0e');if(tgv('7.7'))tg.disableVerticalSwipes()}catch(e){}}
+
+const M={chest:'Грудь',shoulders:'Плечи',traps:'Трапеции',lats:'Широчайшие',lowerback:'Поясница',biceps:'Бицепс',triceps:'Трицепс',forearms:'Предплечья',abs:'Пресс',obliques:'Косые',quads:'Квадрицепс',hamstrings:'Бицепс бедра',glutes:'Ягодицы',calves:'Икры'};
+const CAT={push:'Push',pull:'Pull',legs:'Legs'};
+const BASE=[
+['bench','Жим штанги лёжа','push','chest','shoulders triceps','Лопатки сведены и прижаты, гриф к низу груди, локти ~45° к корпусу.'],
+['incdb','Жим гантелей на наклонной','push','chest','shoulders triceps','Скамья 30°, опускай до растяжения груди, без удара гантелей вверху.'],
+['ohp','Жим штанги стоя','push','shoulders','triceps traps','Ягодицы и пресс напряжены, в верхней точке голова уходит под гриф.'],
+['dbpress','Жим гантелей сидя','push','shoulders','triceps','Спина прижата к спинке, гантели опускай до уровня ушей.'],
+['dips','Отжимания на брусьях','push','chest triceps','shoulders','Наклон вперёд — больше грудь, корпус вертикально — больше трицепс.'],
+['fly','Сведение в кроссовере','push','chest','shoulders','Локти слегка согнуты и зафиксированы, своди руки по дуге.'],
+['lateral','Махи гантелями в стороны','push','shoulders','traps','Веди локтем, поднимай до параллели, без раскачки корпусом.'],
+['pushdown','Разгибания на верхнем блоке','push','triceps','forearms','Локти прижаты к корпусу, двигается только предплечье.'],
+['ohext','Французский жим над головой','push','triceps','','Локти смотрят вперёд, глубокая растяжка в нижней точке.'],
+['pullup','Подтягивания','pull','lats','biceps forearms','Начинай с опускания лопаток, тянись грудью к перекладине.'],
+['row','Тяга штанги в наклоне','pull','lats traps','biceps lowerback','Корпус ~45°, спина нейтральная, тяни гриф к поясу.'],
+['latpd','Тяга верхнего блока','pull','lats','biceps','Тяни к верху груди, не откидывайся сильно назад.'],
+['cablerow','Тяга нижнего блока сидя','pull','lats traps','biceps','Грудь вперёд, в конце своди лопатки, корпус не раскачивай.'],
+['facepull','Тяга каната к лицу','pull','shoulders traps','','Тяни к переносице, разводя концы каната, локти высоко.'],
+['shrug','Шраги с гантелями','pull','traps','forearms','Плечи строго вверх к ушам, пауза 1 с, без вращения.'],
+['deadlift','Становая тяга','pull','hamstrings glutes lowerback','traps forearms quads','Гриф над серединой стопы, спина нейтральная, толкай пол ногами.'],
+['curl','Сгибания со штангой','pull','biceps','forearms','Локти неподвижны, опускай полностью и под контролем.'],
+['hammer','Молотки с гантелями','pull','biceps forearms','','Нейтральный хват, без раскачки корпусом.'],
+['squat','Приседания со штангой','legs','quads glutes','hamstrings lowerback abs','Колени по линии носков, глубина минимум до параллели.'],
+['rdl','Румынская тяга','legs','hamstrings glutes','lowerback forearms','Таз назад, колени чуть согнуты, гриф скользит по ногам.'],
+['legpress','Жим ногами','legs','quads glutes','hamstrings','Поясница прижата, колени в замок не выпрямляй.'],
+['bulgarian','Болгарские выпады','legs','quads glutes','hamstrings','Корпус чуть вперёд — больше ягодицы, вертикально — квадрицепс.'],
+['legext','Разгибания ног','legs','quads','','Пауза в верхней точке, медленный негатив.'],
+['legcurl','Сгибания ног лёжа','legs','hamstrings','calves','Таз прижат к скамье, без рывков.'],
+['hipthrust','Ягодичный мост со штангой','legs','glutes','hamstrings','Подбородок к груди, вверху таз в нейтрали, пауза 1 с.'],
+['calf','Подъёмы на носки стоя','legs','calves','','Полная амплитуда, пауза внизу в растяжении.'],
+['legraise','Подъём ног в висе','legs','abs','obliques forearms','Подкручивай таз к груди, а не просто поднимай ноги.'],
+['crunch','Скручивания на блоке','legs','abs','obliques','Округляй спину, тяни рёбра к тазу.']];
+const EX={};
+BASE.forEach(([id,n,c,p,s,t])=>EX[id]={n,c,p:p.split(' ').filter(Boolean),s:s.split(' ').filter(Boolean),t});
+const SEEDF=[['Яйцо куриное',155,13,11,1],['Куриная грудка (сырая)',110,23,1.5,0],['Куриное бедро без кожи (сырое)',145,19,8,0],['Говяжий фарш 20%',254,17,20,0],['Лосось',208,20,13,0],['Бекон',400,14,38,1],['Сыр твёрдый',360,25,28,1],['Сливочное масло',717,1,81,0],['Оливковое масло',884,0,100,0],['Сливки 33%',322,2,33,3],['Авокадо',160,2,15,2],['Брокколи',34,3,0.4,4],['Огурец',15,0.7,0.1,3],['Протеин изолят',370,85,1,3]];
+const DEF={"program": [{"id": "chest", "name": "Грудь и плечи", "items": [{"ex": "c_chestpress", "sets": 5, "reps": "6–10"}, {"ex": "c_arnold", "sets": 5, "reps": "10"}, {"ex": "c_pecdeck", "sets": 5, "reps": "10–12"}, {"ex": "c_uprow", "sets": 5, "reps": "10"}, {"ex": "c_ohdb", "sets": 5, "reps": "8–10"}, {"ex": "c_preachrev", "sets": 5, "reps": "10"}, {"ex": "c_preach", "sets": 5, "reps": "10"}]}, {"id": "legs", "name": "Ноги", "items": [{"ex": "squat", "sets": 4, "reps": "6–10"}, {"ex": "rdl", "sets": 4, "reps": "8–10"}, {"ex": "legext", "sets": 4, "reps": "10"}, {"ex": "c_seatcurl", "sets": 4, "reps": "10"}, {"ex": "legpress", "sets": 4, "reps": "8–10"}]}, {"id": "back", "name": "Спина", "items": [{"ex": "latpd", "sets": 5, "reps": "10"}, {"ex": "c_rowneutral", "sets": 5, "reps": "10"}, {"ex": "c_rowiso", "sets": 5, "reps": "10"}, {"ex": "c_reardelt", "sets": 5, "reps": "10"}, {"ex": "shrug", "sets": 5, "reps": "10–12"}, {"ex": "facepull", "sets": 5, "reps": "10"}]}], "custom": [{"id": "c_chestpress", "n": "Жим от груди сидя в тренажёре", "c": "push", "p": ["chest"], "s": ["shoulders", "triceps"], "t": "Лопатки прижаты к спинке, ручки на уровне середины груди, без полного выпрямления локтей."}, {"id": "c_arnold", "n": "Жим Арнольда сидя с гантелями", "c": "push", "p": ["shoulders"], "s": ["triceps"], "t": "Внизу ладони к себе, по ходу вверх разворачивай кисти наружу."}, {"id": "c_pecdeck", "n": "Пек-дек (бабочка)", "c": "push", "p": ["chest"], "s": ["shoulders"], "t": "Локти чуть согнуты, своди по дуге, пауза в сведении."}, {"id": "c_uprow", "n": "Тяга штанги к подбородку", "c": "push", "p": ["shoulders", "traps"], "s": ["biceps"], "t": "Хват шире плеч, локти ведут движение, тяни до низа груди."}, {"id": "c_ohdb", "n": "Разгибание рук из-за головы с гантелями", "c": "push", "p": ["triceps"], "s": [], "t": "Локти смотрят вперёд и не разъезжаются, глубокая растяжка внизу."}, {"id": "c_preachrev", "n": "Сгибание на скамье Скотта обратным хватом с EZ-грифом", "c": "pull", "p": ["biceps", "forearms"], "s": [], "t": "Хват сверху, запястья ровные, опускай под контролем."}, {"id": "c_preach", "n": "Сгибание на скамье Скотта с EZ-грифом", "c": "pull", "p": ["biceps"], "s": ["forearms"], "t": "Не выпрямляй локоть в замок внизу, без отрыва трицепса от подушки."}, {"id": "c_seatcurl", "n": "Сгибание ног сидя в тренажёре", "c": "legs", "p": ["hamstrings"], "s": ["calves"], "t": "Валик над пятками, таз прижат, пауза в сгибании."}, {"id": "c_rowneutral", "n": "Тяга сидя в тренажёре (нейтральный хват)", "c": "pull", "p": ["lats", "traps"], "s": ["biceps"], "t": "Грудь в упор, тяни локти назад вдоль корпуса, своди лопатки."}, {"id": "c_rowiso", "n": "Горизонтальная тяга в тренажёре с независимыми ручками", "c": "pull", "p": ["lats", "traps"], "s": ["biceps", "shoulders"], "t": "Работай каждой рукой ровно, без рывка корпусом."}, {"id": "c_reardelt", "n": "Обратные разводки на наклонной скамье с гантелями", "c": "pull", "p": ["shoulders"], "s": ["traps"], "t": "Грудью на скамье, разводи локтями в стороны, лопатки не своди."}], "anchor": {"date": "2026-11-30", "day": "back", "block": 6}};
+const defaults=()=>({v:2,settings:{rest:120,days:6,api:'',goals:{kcal:2200,p:160,f:150,c:25}},program:JSON.parse(JSON.stringify(DEF.program)),custom:JSON.parse(JSON.stringify(DEF.custom)),anchor:DEF.anchor,profile:{},weights:{},foods:SEEDF.map((f,i)=>({id:'sf'+i,n:f[0],kcal:f[1],p:f[2],f:f[3],c:f[4],seed:1}))});
+
+/* ============ хранилище: Telegram CloudStorage (≤4096 символов на ключ) ============ */
+const CS=tgv('6.9')?tg.CloudStorage:null;
+const lsg=k=>{try{return localStorage.getItem('ppl:'+k)}catch(e){return null}},lss=(k,v)=>{try{localStorage.setItem('ppl:'+k,v)}catch(e){}},lsd=k=>{try{localStorage.removeItem('ppl:'+k)}catch(e){}};
+const cs={
+  get:k=>new Promise(r=>CS?CS.getItem(k,(e,v)=>r(e?null:v)):r(lsg(k))),
+  gets:ks=>new Promise(r=>CS?CS.getItems(ks,(e,v)=>r(e||!v?{}:v)):r(Object.fromEntries(ks.map(k=>[k,lsg(k)])))),
+  set:(k,v)=>new Promise(r=>CS?CS.setItem(k,v,e=>r(!e)):r((lss(k,v),true))),
+  keys:()=>new Promise(r=>{if(CS)return CS.getKeys((e,v)=>r(e||!v?[]:v));const o=[];try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith('ppl:'))o.push(k.slice(4))}}catch(e){}r(o)}),
+  del:ks=>new Promise(r=>{if(!ks.length)return r();CS?CS.removeItems(ks,()=>r()):(ks.forEach(lsd),r())})
+};
+const CH=3800;
+async function putBlob(name,obj){
+  const s=JSON.stringify(obj),n=Math.max(1,Math.ceil(s.length/CH)),old=+(await cs.get(name))||0;
+  for(let i=0;i<n;i++)await cs.set(name+'_'+i,s.slice(i*CH,(i+1)*CH));
+  await cs.set(name,String(n));
+  if(old>n)await cs.del(Array.from({length:old-n},(_,i)=>name+'_'+(n+i)));
+}
+async function getBlob(name){
+  const n=+(await cs.get(name))||0;if(!n)return null;
+  const ks=Array.from({length:n},(_,i)=>name+'_'+i);let s='';
+  for(let i=0;i<ks.length;i+=20){const part=ks.slice(i,i+20),o=await cs.gets(part);s+=part.map(k=>o[k]||'').join('')}
+  try{return JSON.parse(s)}catch(e){return null}
+}
+const timers={};
+const later=(k,fn,ms=800)=>{clearTimeout(timers[k]);timers[k]=setTimeout(fn,ms)};
+const mkey=t=>{const d=new Date(t);return d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')};
+const saveCore=()=>later('core',()=>putBlob('core',state).catch(()=>toast('Не удалось сохранить')));
+const saveHist=t=>{const k=mkey(t);later('h'+k,()=>putBlob('h'+k,history.filter(h=>mkey(h.start)===k)))};
+const saveFood=dk=>{const k=dk.slice(0,4)+dk.slice(5,7);later('f'+k,()=>{const o={};for(const d in meals)if(d.slice(0,4)+d.slice(5,7)===k&&meals[d].length)o[d]=meals[d];return putBlob('f'+k,o)})};
+const saveDraft=()=>{const v=draft?JSON.stringify(draft):'';v?lss('draft',v):lsd('draft');later('draft',()=>draft?putBlob('draft',draft):cs.del(['draft','draft_0']),1500)};
+
+let state=null,history=[],meals={},draft=null;
+const addCustom=()=>(state.custom||[]).forEach(c=>EX[c.id]={n:c.n,c:c.c,p:c.p,s:c.s||[],t:c.t||''});
+
+/* ============ мышцы ============ */
+const FR=[['traps','M54 30Q48 37 40 40L54 40Z'],['shoulders','M40 40Q30 41 28 52Q29 60 32 62Q36 52 44 46Z'],['chest','M44 42Q52 40 60 42L60 62Q50 66 42 60Q39 54 44 46Z'],['biceps','M30 64Q27 72 28 84L34 86Q38 76 37 64Z'],['forearms','M28 88Q24 98 23 110L28 112Q33 100 35 88Z'],['abs','M48 64L60 64L60 101L51 101Q48 82 48 64Z'],['obliques','M42 62Q46 65 47 65Q47 84 50 101L44 99Q40 82 42 62Z'],['quads','M44 104Q51 103 59 108Q58 128 55 150L46 152Q40 130 44 104Z'],['calves','M46 162Q44 180 47 199L52 199Q55 180 54 162Z']];
+const BK=[['traps','M54 28L60 28L60 62Q52 52 44 42Q48 36 54 31Z'],['shoulders','M40 40Q30 41 28 52Q29 60 32 62Q36 52 44 46Z'],['triceps','M30 64Q27 72 28 84L34 86Q38 76 37 64Z'],['forearms','M28 88Q24 98 23 110L28 112Q33 100 35 88Z'],['lats','M44 46Q52 53 60 63L60 74Q52 82 46 90Q41 70 42 56Z'],['lowerback','M50 86Q56 80 60 77L60 100L51 100Z'],['hamstrings','M45 124Q52 128 59 124Q58 140 55 152L47 152Q43 138 45 124Z'],['glutes','M46 101Q53 99 60 103L60 122Q52 126 45 120Q43 110 46 101Z'],['calves','M45 160Q42 174 46 199L53 199Q56 176 54 160Z']];
+const DKH='<ellipse class="dk" cx="25.5" cy="118" rx="3.5" ry="6"/><ellipse class="dk" cx="50.5" cy="157" rx="4" ry="4.5"/><path class="dk" d="M46 201L53 201L54 208L43 208Z"/>';
+const DARK=`<path class="dk" d="M54 26L66 26L67 32L53 32Z"/><ellipse class="hd" cx="60" cy="15" rx="9.5" ry="12" style="stroke:#ececec;stroke-width:.8"/>${DKH}<g transform="translate(120 0) scale(-1 1)">${DKH}</g>`;
+const STOPS=[[247,226,140],[243,160,82],[229,57,43]];
+function heat(v){v=Math.max(.12,Math.min(1,v));const t=v<.5?v/.5:(v-.5)/.5,a=STOPS[v<.5?0:1],b=STOPS[v<.5?1:2];return 'rgb('+a.map((x,i)=>Math.round(x+(b[i]-x)*t)).join(',')+')'}
+const fillc=v=>v>0?heat(v):'#5d5e62';
+function fig(parts,v,extra){const one=parts.map(([k,d])=>`<path d="${d}" data-m="${k}" fill="${fillc(v[k])}"></path>`).join('');return `<g>${one}<g transform="translate(120 0) scale(-1 1)">${one}</g></g>${DARK}${extra||''}`}
+const ABL='<g class="ln"><path d="M60 64V101M49 73H71M49.5 82H70.5M50 91H70"/></g>';
+const bodySVG=(v,click)=>`<svg class="body${click?' click':''}" viewBox="16 1 188 210" role="img" aria-label="Карта мышц">${fig(FR,v,ABL)}<g transform="translate(100 0)">${fig(BK,v)}</g></svg>`;
+function load(list){const v={};list.forEach(([id,n])=>{const e=EX[id];if(!e)return;e.p.forEach(m=>v[m]=(v[m]||0)+n);e.s.forEach(m=>v[m]=(v[m]||0)+n*.5)});const mx=Math.max(1,...Object.values(v));for(const k in v)v[k]/=mx;return v}
+const topM=v=>Object.keys(v).filter(k=>v[k]>=.45).sort((a,b)=>v[b]-v[a]).map(k=>M[k]).join(' · ');
+const mline=e=>esc(e.p.map(m=>M[m]).join(', '))+(e.s.length?'<span style="opacity:.7"> + '+esc(e.s.map(m=>M[m]).join(', '))+'</span>':'');
+
+/* ============ утилиты ============ */
+const plural=(n,a,b,c)=>{n=Math.abs(Math.round(n));const m=n%10,h=n%100;return m===1&&h!==11?a:m>=2&&m<=4&&(h<12||h>14)?b:c};
+const fmtMin=m=>{m=Math.max(1,Math.round(m));const h=Math.floor(m/60);return (h?h+' ч ':'')+(m%60||!h?m%60+' мин':'').trim()};
+const fmtDur=ms=>{const s=Math.max(0,Math.floor(ms/1000)),h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return (h?h+':'+String(m).padStart(2,'0'):m)+':'+String(x).padStart(2,'0')};
+const fmtW=w=>String(Math.round(w*100)/100);
+const fmtT=v=>v>=1000?(v/1000).toFixed(1).replace('.',',')+' т':Math.round(v)+' кг';
+const fmtDate=t=>new Date(t).toLocaleDateString('ru-RU',{weekday:'short',day:'numeric',month:'short'});
+const volOf=h=>h.ex.reduce((a,x)=>a+x.sets.reduce((b,s)=>b+(s.w||0)*(s.r||0),0),0);
+const e1=s=>s.w>0?s.w*(1+s.r/30):0;
+const est=items=>items.reduce((a,x)=>a+(+x.sets||0)*((state.settings.rest||120)+45),0)/60;
+const lastFor=id=>{for(const h of history){const x=h.ex.find(e=>e.ex===id);if(x)return x.sets}return null};
+function ph(item,j,prev){if(prev&&prev[j])return{w:prev[j].w?fmtW(prev[j].w):'',r:String(prev[j].r)};if(j>0){const a=item.sets[j-1],p=ph(item,j-1,prev);return{w:a.w!==''?a.w:p.w,r:a.r!==''?a.r:p.r}}return{w:'',r:''}}
+const dkey=t=>{const d=new Date(t);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const addD=(k,n)=>{const [y,m,d]=k.split('-').map(Number);return dkey(new Date(y,m-1,d+n))};
+const dayDiff=(a,b)=>{const p=k=>{const [y,m,d]=k.split('-').map(Number);return Date.UTC(y,m-1,d)};return Math.round((p(b)-p(a))/864e5)};
+const r1=v=>Math.round(v*10)/10;
+const ICON={
+play:'<svg width="18" height="18" viewBox="0 0 24 24"><path d="M7 4.5v15l13-7.5z" fill="currentColor"/></svg>',
+db:'<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6.5 6.5l11 11M3.5 9.5l6-6M14.5 20.5l6-6M2 13l2-2M20 13l2-2"/></svg>',
+clock:'<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+check:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+cam:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>',
+pen:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>',
+list:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>',
+send:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M21 3L3 11l7 3 3 7z"/></svg>'};
+
+/* ============ сервер (Cloudflare Worker) ============ */
+async function api(path,body){
+  const base=(state.settings.api||'').replace(/\/+$/,'');
+  if(!base)throw new Error('Сервер не подключён — открой настройки');
+  const r=await fetch(base+path,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({initData:tg?tg.initData:'',...body})});
+  let d={};try{d=await r.json()}catch(e){}
+  if(!r.ok)throw new Error(d.error||('Ошибка сервера '+r.status));
+  return d;
+}
+
+/* ============ тренер ============ */
+const dname=i=>(state.program[i]||{}).name||'';
+const short=i=>{const n=dname(i);return n.split(' — ')[0]||n};
+function coach(){
+  const per=state.settings.days||6,P=state.program,today=dkey(Date.now());
+  const dates=new Set(history.map(h=>dkey(h.start)));
+  let last=history[0]?{k:dkey(history[0].start),day:history[0].day}:null;
+  const A=state.anchor;
+  if(A&&A.date){for(let n=0;n<(A.block||1);n++)dates.add(addD(A.date,-n));if(!last||A.date>last.k)last={k:A.date,day:A.day}}
+  if(!last||!P.length)return{st:'train',idx:0,pos:0,per,gap:0};
+  let s=0;while(dates.has(addD(last.k,-s)))s++;
+  const pos=((s-1)%per)+1,li=P.findIndex(d=>d.id===last.day),full=pos>=per;
+  const nxt=full?0:(li<0?0:(li+1)%P.length),gap=dayDiff(last.k,today);
+  if(gap<=0)return{st:'done',idx:li,next:nxt,restNext:full,pos,per,gap:0};
+  if(full&&gap===1)return{st:'rest',idx:nxt,pos,per,gap};
+  return{st:'train',idx:nxt,pos:full||gap>2?0:pos,per,gap};
+}
+function coachText(c){
+  if(c.st==='done')return{h:'Сегодня готово: «'+short(c.idx)+'»',p:c.restNext?`Блок ${c.per}/${c.per} закрыт. Завтра — отдых: сон, белок, прогулка или лёгкое кардио. Послезавтра новый блок — день «${short(c.next)}».`:`Блок ${c.pos}/${c.per}. Завтра — «${short(c.next)}».`};
+  if(c.st==='rest')return{h:'Сегодня отдых',p:`Ты закрыл блок из ${c.per} тренировок подряд. Можно лестницу или ходьбу в зоне 2 и мобилити. Завтра — «${short(c.idx)}».`};
+  return{h:'Сегодня: «'+short(c.idx)+'»',p:(c.gap>2?`Пауза ${c.gap-1} ${plural(c.gap-1,'день','дня','дней')} — первые подходы сделай на 5–10% легче. `:'')+`Тренировка ${c.pos+1} из ${c.per} в блоке.`};
+}
+let coachAns='',coachBusy=false;
+function vCoach(){
+  const c=coach(),t=coachText(c);
+  return `<section class="coach"><p class="sub">Тренер · ${esc(new Date().toLocaleDateString('ru-RU',{weekday:'long',day:'numeric',month:'long'}))}</p><h2 class="ch">${esc(t.h)}</h2><p class="cp">${esc(t.p)}</p>
+  <div class="dots">${Array.from({length:c.per},(_,i)=>`<i class="${i<c.pos?'on':''}"></i>`).join('')}<span>${c.pos}/${c.per}</span></div>
+  ${c.st==='train'&&!draft?`<button class="go" data-act="start" data-d="${c.idx}">${ICON.play} Начать: ${esc(short(c.idx))}</button>`:''}
+  <div class="aq"><input id="cq" placeholder="Спроси тренера: веса, техника, питание…" autocomplete="off"><button class="ghost sm" data-act="askcoach"${coachBusy?' disabled':''}>${coachBusy?'Думает…':'Спросить'}</button></div>
+  <p class="cout" id="cout"${coachAns?'':' hidden'}></p></section>`;
+}
+function foodSum(dk){return (meals[dk]||[]).reduce((a,e)=>({kcal:a.kcal+(+e.kcal||0),p:a.p+(+e.p||0),f:a.f+(+e.f||0),c:a.c+(+e.c||0)}),{kcal:0,p:0,f:0,c:0})}
+function coachCtx(q){
+  const c=coach(),t=coachText(c),G=state.settings.goals,td=foodSum(dkey(Date.now()));
+  const wk=[...Array(7)].map((_,i)=>foodSum(addD(dkey(Date.now()),-i))).filter(s=>s.kcal>0);
+  const avg=k=>wk.length?Math.round(wk.reduce((a,s)=>a+s[k],0)/wk.length):0;
+  const prog=state.program.map((d,i)=>`День ${i+1} ${d.name}: `+d.items.map(x=>`${EX[x.ex]?.n||x.ex} ${x.sets}×${x.reps}`).join('; ')).join('\n');
+  const hist=history.slice(0,9).map(h=>`${dkey(h.start)} ${h.name}: `+h.ex.map(x=>`${EX[x.ex]?.n||x.ex} `+x.sets.map(s=>(s.w?fmtW(s.w)+'кг×':'')+s.r).join(', ')).join('; ')).join('\n')||'Записей пока нет.';
+  return `Ты — персональный тренер по бодибилдингу и питанию. Отвечай по-русски, коротко (до 140 слов), конкретно, без заголовков и таблиц.${profLine()} Для силовых используй двойную прогрессию: добил верх диапазона повторов во всех подходах — добавь вес. Не ставь медицинских диагнозов; при боли советуй врача.
+Сегодня: ${new Date().toLocaleDateString('ru-RU',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}.
+Схема: PPL, ${c.per} тренировок подряд, затем 1 день отдыха; после отдыха блок начинается с Дня 1.
+Расписание по трекеру: ${t.h}. ${t.p}
+Цели питания в день: ${G.kcal} ккал, белок ${G.p} г, жиры ${G.f} г, чистые углеводы ≤${G.c} г.
+Съедено сегодня: ${Math.round(td.kcal)} ккал, Б ${Math.round(td.p)}, Ж ${Math.round(td.f)}, У ${Math.round(td.c)}.
+Среднее за 7 дней (дни с записями: ${wk.length}): ${avg('kcal')} ккал, Б ${avg('p')}, Ж ${avg('f')}, У ${avg('c')}.
+Программа:
+${prog}
+Последние тренировки:
+${hist}
+Вопрос: ${q||'Что мне тренировать сегодня и на что сделать упор?'}`;
+}
+
+/* ============ ИИ-тренер (агент): цель → профиль, питание, программа ============ */
+let chat=[],agentBusy=false;
+const saveChat=()=>later('chat',()=>putBlob('chat',chat.slice(-40)));
+const PF={goal:'Цель',goal_type:'Тип цели',target_weight_kg:'Целевой вес, кг',deadline:'Срок',sex:'Пол',age:'Возраст',height_cm:'Рост, см',weight_kg:'Вес, кг',experience:'Опыт',sessions_per_week:'Тренировок в неделю',diet:'Питание',activity:'Активность',limitations:'Ограничения'};
+const GT={fat_loss:'похудение',muscle_gain:'набор массы',recomposition:'рекомпозиция',strength:'сила',maintenance:'поддержание',health:'здоровье'};
+const pfv=(k,v)=>k==='goal_type'?GT[v]||v:k==='sex'?(v==='m'?'мужской':v==='f'?'женский':v):v;
+const ddm=d=>d.split('-').reverse().slice(0,2).join('.');
+function profLine(){const P=state.profile||{};return (P.goal?' Цель атлета: '+P.goal+'.':'')+(P.diet?' Питание: '+P.diet+'.':'')}
+const wList=()=>Object.entries(state.weights||{}).sort((a,b)=>a[0]<b[0]?-1:1);
+function wAvg(from,to){const a=wList().filter(([d])=>d>from&&d<=to).map(x=>x[1]);return a.length?a.reduce((s,v)=>s+v,0)/a.length:null}
+function setWeight(kg,date){kg=num(kg);if(!(kg>=30&&kg<=300))throw new Error('Вес должен быть от 30 до 300 кг');
+  const d=/^\d{4}-\d\d-\d\d$/.test(date||'')&&date<=dkey(Date.now())?date:dkey(Date.now());
+  state.weights[d]=Math.round(kg*10)/10;const W=wList();if(W.length>400)delete state.weights[W[0][0]];
+  if(d===W[W.length-1][0])state.profile.weight_kg=state.weights[d];saveCore();return d}
+function logWeightUI(){const el=$('#wkg');if(!el||!el.value.trim())return;try{setWeight(el.value);hap('n','success');toast('Вес записан');render()}catch(er){toast(er.message)}}
+
+const AUTO={update_profile:1,log_weight:1}; // фиксируют сказанное атлетом — применяются сразу
+function actSum(a){const i=a.input||{};switch(a.name){
+  case 'update_profile':return 'профиль: '+Object.entries(i).map(([k,v])=>PF[k]?PF[k].toLowerCase()+' — '+pfv(k,v):'').filter(Boolean).join('; ');
+  case 'set_nutrition_goals':return `питание: ${i.kcal} ккал, Б ${i.protein_g}, Ж ${i.fat_g}, У ${i.carbs_net_g}`;
+  case 'set_program':return 'программа: '+(i.days||[]).map(d=>`${d.name} (${(d.items||[]).length} упр.)`).join(', ')+(i.sessions_before_rest?`; ${i.sessions_before_rest} подряд → отдых`:'');
+  case 'log_weight':return `вес ${i.kg} кг${i.date?' за '+i.date:''}`}return a.name}
+const clampI=(v,a,b)=>{v=Math.round(num(v));if(!(v>=a&&v<=b))throw new Error('Значение вне диапазона: '+v);return v};
+function applyAct(a){const i=a.input||{};
+  if(a.name==='update_profile'){a.prev={...state.profile};for(const k in PF)if(i[k]!==undefined&&i[k]!==null&&i[k]!=='')state.profile[k]=typeof i[k]==='string'?i[k].slice(0,300):i[k];
+    if(i.weight_kg)try{setWeight(i.weight_kg)}catch(e){}saveCore()}
+  else if(a.name==='log_weight'){a.prevW={date:null};const d=/^\d{4}-\d\d-\d\d$/.test(i.date||'')?i.date:dkey(Date.now());a.prevW={date:d,kg:state.weights[d]};setWeight(i.kg,i.date)}
+  else if(a.name==='set_nutrition_goals'){const g={kcal:clampI(i.kcal,800,6000),p:clampI(i.protein_g,0,500),f:clampI(i.fat_g,0,400),c:clampI(i.carbs_net_g,0,800)};
+    a.prev={...state.settings.goals};state.settings.goals=g;saveCore()}
+  else if(a.name==='set_program'){
+    const custom=JSON.parse(JSON.stringify(state.custom||[]));const ids=new Set([...Object.keys(EX),...custom.map(c=>c.id)]);
+    (i.new_exercises||[]).forEach(x=>{let id=String(x.id||'').toLowerCase().replace(/[^a-z0-9_]/g,'');if(!id)return;if(!id.startsWith('a_'))id='a_'+id;x._id=id;
+      if(ids.has(id))return;const ms=v=>(Array.isArray(v)?v:[]).filter(m=>M[m]);const p=ms(x.primary);if(!p.length)return;
+      custom.push({id,n:String(x.name||id).slice(0,80),c:CAT[x.category]?x.category:'push',p,s:ms(x.secondary),t:String(x.tip||'').slice(0,200)});ids.add(id)});
+    const alias={};(i.new_exercises||[]).forEach(x=>{if(x._id)alias[x.id]=x._id});
+    const days=(i.days||[]).map((d,k)=>{const name=String(d.name||'День '+(k+1)).slice(0,60),old=state.program.find(o=>o.name===name);
+      const items=(d.items||[]).map(x=>({ex:alias[x.ex]||x.ex,sets:Math.min(10,Math.max(1,Math.round(num(x.sets))||3)),reps:String(x.reps||'8–12').slice(0,20)})).filter(x=>ids.has(x.ex));
+      return {id:old?old.id:'d'+Date.now()+k,name,items}}).filter(d=>d.items.length);
+    if(!days.length)throw new Error('В программе нет упражнений из библиотеки');
+    a.prev={program:state.program,custom:state.custom,days:state.settings.days};
+    state.custom=custom;addCustom();state.program=days;
+    const n=Math.round(num(i.sessions_before_rest));if(n>=3&&n<=6)state.settings.days=n;saveCore()}
+  else throw new Error('Неизвестное действие');
+  a.st='ok';delete a.err}
+function undoAct(a){
+  if(a.name==='update_profile')state.profile=a.prev||{};
+  else if(a.name==='log_weight'){const p=a.prevW||{};if(p.date){if(p.kg)state.weights[p.date]=p.kg;else delete state.weights[p.date]}}
+  else if(a.name==='set_nutrition_goals')state.settings.goals=a.prev;
+  else if(a.name==='set_program'){state.program=a.prev.program;state.custom=a.prev.custom;state.settings.days=a.prev.days;addCustom()}
+  a.st='undo';saveCore()}
+
+function agentCtx(){
+  const P=state.profile||{},G=state.settings.goals,today=dkey(Date.now()),c=coach(),t=coachText(c);
+  const prof=Object.keys(P).length?Object.entries(P).map(([k,v])=>`- ${PF[k]||k}: ${pfv(k,v)}`).join('\n'):'Профиль не заполнен.';
+  const W=wList().slice(-40),w7=wAvg(addD(today,-7),today),w14=wAvg(addD(today,-14),addD(today,-7)),w28=wAvg(addD(today,-35),addD(today,-28));
+  const nut=n=>{const d=[...Array(n)].map((_,i)=>foodSum(addD(today,-i))).filter(s=>s.kcal>0);if(!d.length)return 'нет записей';
+    const av=k=>Math.round(d.reduce((a,s)=>a+s[k],0)/d.length);return `${d.length} дн. с записями из ${n}; в среднем ${av('kcal')} ккал, Б ${av('p')}, Ж ${av('f')}, У ${av('c')}`};
+  const td=foodSum(today);
+  const vol={};history.filter(h=>h.start>Date.now()-7*864e5).forEach(h=>h.ex.forEach(x=>{const e=EX[x.ex];if(!e)return;e.p.forEach(m=>vol[m]=(vol[m]||0)+x.sets.length)}));
+  const prog=state.program.map((d,i)=>`День ${i+1} «${d.name}»: `+d.items.map(x=>`${x.ex} (${EX[x.ex]?.n||'?'}) ${x.sets}×${x.reps}`).join('; ')).join('\n');
+  const hist=history.slice(0,15).map(h=>`${dkey(h.start)} ${h.name}: `+h.ex.map(x=>`${EX[x.ex]?.n||x.ex} `+x.sets.map(s=>(s.w?fmtW(s.w)+'×':'')+s.r).join(', ')).join('; ')).join('\n')||'Записей пока нет.';
+  const lib=Object.keys(EX).map(id=>`${id}: ${EX[id].n} [${EX[id].c}; ${EX[id].p.join(',')}]`).join('\n');
+  const f1=v=>v==null?'—':v.toFixed(1);
+  return `Сегодня: ${today} (${new Date().toLocaleDateString('ru-RU',{weekday:'long'})}).
+Профиль:
+${prof}
+Вес: последние записи — ${W.length?W.slice(-14).map(([d,v])=>d.slice(5)+' '+v).join(', '):'нет записей'}. Среднее за 7 дней ${f1(w7)}, за предыдущие 7 дней ${f1(w14)}, 4 недели назад ${f1(w28)}.
+Цели питания сейчас: ${G.kcal} ккал, белок ${G.p} г, жиры ${G.f} г, чистые углеводы ${G.c} г.
+Питание: сегодня ${Math.round(td.kcal)} ккал (Б ${Math.round(td.p)}); за 7 дней — ${nut(7)}; за 28 дней — ${nut(28)}.
+Расписание: ${state.settings.days} тренировок подряд → 1 день отдыха. Трекер: ${t.h}. ${t.p}
+Программа (id упражнения в начале):
+${prog}
+Рабочие подходы по основным мышцам за 7 дней: ${Object.keys(vol).length?Object.entries(vol).map(([m,n])=>M[m]+' '+n).join(', '):'нет'}.
+Последние тренировки (вес×повторы):
+${hist}
+Библиотека упражнений (id: название [категория; основные мышцы]):
+${lib}`;
+}
+
+async function agentSend(text){
+  text=String(text||'').trim();if(agentBusy||!text)return;
+  if(!state.settings.api){toast('Сначала подключи ИИ-сервер в настройках');location.hash='settings';return}
+  chat.push({r:'u',t:text.slice(0,4000),ts:Date.now()});agentBusy=true;saveChat();if(view()==='agent'){render();chatBottom()}
+  try{
+    const st={ok:'применено',no:'отклонено',undo:'отменено атлетом',err:'не применилось',new:'ждёт решения атлета'};
+    const msgs=chat.filter(m=>!m.err).slice(-30).map(m=>({role:m.r==='u'?'user':'assistant',content:(m.t||'')+(m.acts&&m.acts.length?'\n'+m.acts.map(a=>`[${st[a.st]||a.st}: ${actSum(a)}]`).join('\n'):'')}));
+    const r=await api('/agent',{messages:msgs,context:agentCtx()});
+    const acts=(r.actions||[]).map(a=>({id:a.id,name:a.name,input:a.input,st:'new'}));
+    acts.forEach(a=>{if(AUTO[a.name])try{applyAct(a)}catch(er){a.st='err';a.err=er.message}});
+    chat.push({r:'a',t:r.text||'',ts:Date.now(),acts});
+  }catch(er){chat.push({r:'a',t:'Ошибка: '+er.message,ts:Date.now(),err:1})}
+  agentBusy=false;saveChat();if(view()==='agent'){render();chatBottom()}
+}
+const chatBottom=()=>{try{window.scrollTo(0,document.body.scrollHeight)}catch(e){}};
+const md=t=>esc(t).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/^#{1,4} ?(.*)$/gm,'<b>$1</b>');
+function actCard(a,k,j){const i=a.input||{};let title='',body='';
+  if(a.name==='set_nutrition_goals'){title='Новые цели питания';body=`<p>${i.kcal} ккал · белок ${i.protein_g} г · жиры ${i.fat_g} г · чистые углеводы ${i.carbs_net_g} г</p>${i.reason?`<p>${esc(i.reason)}</p>`:''}`}
+  else if(a.name==='set_program'){title='Новая программа';body=`<ul>${(i.days||[]).map(d=>`<li><b style="color:var(--ink)">${esc(d.name)}</b>: ${(d.items||[]).map(x=>{const nx=(i.new_exercises||[]).find(n=>n.id===x.ex);return esc((EX[x.ex]?.n||nx?.name||x.ex)+' '+x.sets+'×'+x.reps)}).join(', ')}</li>`).join('')}</ul>${i.sessions_before_rest?`<p>${i.sessions_before_rest} тренировок подряд → день отдыха</p>`:''}${i.reason?`<p>${esc(i.reason)}</p>`:''}`}
+  else if(a.name==='update_profile'){title='Профиль обновлён';body=`<p>${esc(actSum(a).replace(/^профиль: /,''))}</p>`}
+  else if(a.name==='log_weight'){title='Вес записан';body=`<p>${esc(i.kg)} кг${i.date?' · '+esc(ddm(i.date)):''}</p>`}
+  const at=`data-i="${k}" data-j="${j}"`;
+  const foot=a.st==='new'?`<div class="srow"><button class="go" data-act="aok" ${at}>Применить</button><button class="ghost sm" data-act="ano" ${at}>Отклонить</button></div>`
+    :`<div class="srow" style="align-items:center"><span class="sub">${a.st==='ok'?(AUTO[a.name]?'Сохранено':'Применено'):a.st==='no'?'Отклонено':a.st==='undo'?'Отменено':'Не применилось: '+esc(a.err||'')}</span>${a.st==='ok'?`<button class="ghost sm" data-act="aundo" ${at}>Вернуть как было</button>`:''}</div>`;
+  return `<div class="act"><b>${title}</b>${body}${foot}</div>`}
+function vAgent(){
+  const P=state.profile||{},W=wList(),lw=W[W.length-1],today=dkey(Date.now()),w7=wAvg(addD(today,-7),today),w14=wAvg(addD(today,-14),addD(today,-7));
+  const dW=w7!=null&&w14!=null?w7-w14:null;
+  const starters=['Хочу похудеть','Хочу набрать мышечную массу','Хочу стать сильнее','Хочу меньше жира и больше мышц'];
+  return `<header class="ph"><h1>ИИ-тренер</h1><p class="sub">${P.goal?'Цель: '+esc(P.goal):'Расскажи о своей цели — тренер составит программу и питание и будет их корректировать'}</p></header>
+  <section class="card agw"><div><b>${lw?esc(lw[1])+' кг':'—'}</b><span class="sub">${lw?'вес · '+ddm(lw[0])+(dW!=null?` · за неделю ${dW>0?'+':''}${dW.toFixed(1)} кг`:''):'вес ещё не записан'}</span></div><input id="wkg" inputmode="decimal" placeholder="кг" aria-label="Вес сегодня, кг"><button class="ghost sm" data-act="wlog">Записать</button></section>
+  ${!state.settings.api?`<p class="note">Тренеру нужен ИИ-сервер: шестерёнка → «ИИ-сервер».</p>`:''}
+  ${chat.length?'':`<div class="srow">${starters.map(q=>`<button class="ghost sm" data-act="aq" data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div>`}
+  <div class="chat" id="chat">${chat.map((m,k)=>`<div class="msg ${m.r}">${m.r==='a'?md(m.t):esc(m.t)}${(m.acts||[]).map((a,j)=>actCard(a,k,j)).join('')}</div>`).join('')}${agentBusy?'<div class="msg a busy">Тренер думает…</div>':''}</div>
+  ${chat.length?`<div class="srow"><button class="ghost sm" data-act="aq" data-q="Сделай разбор моей последней недели: вес, питание, тренировки. Что скорректировать?">Разбор недели</button><button class="ghost sm" data-act="anew">Новый разговор</button></div>`:''}
+  <div class="ain"><textarea id="aq" rows="1" placeholder="Напиши тренеру…" aria-label="Сообщение тренеру"></textarea><button class="go" data-act="asend" aria-label="Отправить"${agentBusy?' disabled':''}>${ICON.send}</button></div>`;
+}
+
+/* ============ экраны: программа и тренировка ============ */
+function vProgram(){
+  const c=coach(),ni=c.st==='train'?c.idx:-1,wk=history.filter(h=>h.start>Date.now()-7*864e5).length;
+  return (history.length?'':`<div class="note">Перенеси историю из Claude-трекера: там «Прогресс → Скопировать бэкап», здесь «Настройки → Импорт».</div>`)+
+  `<header class="ph"><h1>Мои тренировки</h1><p class="sub">${wk?`За 7 дней: ${wk} ${plural(wk,'тренировка','тренировки','тренировок')}`:'PPL по кругу'}</p></header>`+vCoach()+
+  (draft?`<a class="resume" href="#workout"><span>Продолжить: ${esc(draft.name)}</span><span>${ICON.play}</span></a>`:'')+
+  state.program.map((d,i)=>{const sets=d.items.reduce((a,x)=>a+(+x.sets||0),0),v=load(d.items.map(x=>[x.ex,+x.sets||0]));
+  return `<article class="day"><div class="dh"><div><h2>${esc(d.name)}</h2><p class="meta">${ICON.db} ${d.items.length} ${plural(d.items.length,'упражнение','упражнения','упражнений')} · ${sets} ${plural(sets,'подход','подхода','подходов')} &nbsp;${ICON.clock} ~${fmtMin(est(d.items))}</p></div><span class="tag">День ${i+1}</span></div>
+  <div class="db"><div class="map">${bodySVG(v)}</div><div class="act"><p class="mus">${esc(topM(v))}</p><button class="go" data-act="start" data-d="${i}"${i===ni&&!draft?'':' style="background:var(--card2)"'}>${ICON.play} Начать</button><button class="ghost" data-act="edit" data-d="${i}">Изменить</button></div></div></article>`}).join('')+
+  `<button class="add" data-act="addday">+ Добавить день</button>`;
+}
+function vWorkout(){
+  if(!draft)return `<header class="ph"><h1>Тренировка</h1><p class="sub">Сейчас ничего не идёт. Выбери день:</p></header>`+state.program.map((d,i)=>`<button class="go" style="margin-bottom:10px" data-act="start" data-d="${i}">${ICON.play} ${esc(d.name)}</button>`).join('');
+  const v=load(draft.items.map(x=>[x.ex,x.sets.length]));
+  const tot=draft.items.reduce((a,x)=>a+x.sets.length,0),dn=draft.items.reduce((a,x)=>a+x.sets.filter(s=>s.done).length,0);
+  return `<header class="wh"><div><p class="sub">Идёт тренировка</p><h1>${esc(draft.name)}</h1><p class="meta">${ICON.clock}<span id="elapsed">${fmtDur(Date.now()-draft.start)}</span> · ${dn}/${tot}</p></div><div class="map">${bodySVG(v)}</div></header>`+
+  draft.items.map((x,i)=>{const e=EX[x.ex]||{n:x.ex,p:[],s:[],t:''},prev=lastFor(x.ex);
+  return `<section class="exc"><header><div><h3>${esc(e.n)}</h3><p class="mut">${mline(e)}${x.target?' · цель '+esc(x.target):''}</p></div><button class="icon" data-act="rmex" data-i="${i}" aria-label="Убрать">×</button></header>
+  ${e.t?`<p class="tip">${esc(e.t)}</p>`:''}
+  <table class="sets"><colgroup><col style="width:26px"><col><col style="width:25%"><col style="width:20%"><col style="width:50px"></colgroup><thead><tr><th>#</th><th>Прошлый раз</th><th>кг</th><th>Повт.</th><th></th></tr></thead><tbody>
+  ${x.sets.map((s,j)=>{const p=ph(x,j,prev),pv=prev&&prev[j];return `<tr class="${s.done?'done':''}"><td>${j+1}</td><td class="prev">${pv?(pv.w?fmtW(pv.w)+'×':'')+pv.r:'—'}</td><td><input data-f="w" data-i="${i}" data-j="${j}" inputmode="decimal" value="${esc(s.w)}" placeholder="${esc(p.w)}" aria-label="Вес"></td><td><input data-f="r" data-i="${i}" data-j="${j}" inputmode="numeric" value="${esc(s.r)}" placeholder="${esc(p.r)}" aria-label="Повторы"></td><td><button class="chk" data-act="chk" data-i="${i}" data-j="${j}" aria-label="Готово">${ICON.check}</button></td></tr>`}).join('')}
+  </tbody></table><div class="srow"><button class="ghost sm" data-act="addset" data-i="${i}">+ Подход</button>${x.sets.length>1?`<button class="ghost sm" data-act="rmset" data-i="${i}">− Подход</button>`:''}</div></section>`}).join('')+
+  `<button class="add" data-act="wadd">+ Добавить упражнение</button><div class="fin"><button class="go" data-act="finish">Завершить тренировку</button><button class="ghost danger" data-act="cancel">Отменить</button></div>`;
+}
+
+/* ============ питание ============ */
+let foodDay=dkey(Date.now());
+function bar(v,g,overBad){const pct=g?Math.min(100,v/g*100):0;return `<div class="bar${overBad&&v>g?' over':''}"><i style="width:${pct}%"></i></div>`}
+function vFood(){
+  const G=state.settings.goals,S=foodSum(foodDay),L=meals[foodDay]||[],today=dkey(Date.now());
+  const label=foodDay===today?'Сегодня':foodDay===addD(today,-1)?'Вчера':new Date(foodDay+'T12:00').toLocaleDateString('ru-RU',{weekday:'short',day:'numeric',month:'long'});
+  const days=[...Array(7)].map((_,i)=>addD(foodDay,i-6)),mx=Math.max(G.kcal*1.2,...days.map(d=>foodSum(d).kcal));
+  const left=G.kcal-S.kcal;
+  return `<header class="ph"><h1>Питание</h1><p class="sub">Кето: калории, белок, жиры, чистые углеводы</p></header>
+  <div class="dnav"><button class="icon" data-act="fday" data-n="-1" aria-label="Предыдущий день">‹</button><b>${esc(label)}</b><button class="icon" data-act="fday" data-n="1" aria-label="Следующий день"${foodDay>=today?' disabled':''}>›</button></div>
+  <section class="card"><div class="kc"><b>${Math.round(S.kcal)}</b><span class="mut">из ${G.kcal} ккал · ${left>=0?'осталось '+Math.round(left):'перебор '+Math.round(-left)}</span></div>${bar(S.kcal,G.kcal,true)}
+  <div class="macros"><div>Белок<b>${Math.round(S.p)} / ${G.p} г</b>${bar(S.p,G.p)}</div><div>Жиры<b>${Math.round(S.f)} / ${G.f} г</b>${bar(S.f,G.f)}</div><div>Чист. угл.<b>${r1(S.c)} / ${G.c} г</b>${bar(S.c,G.c,true)}</div></div></section>
+  <div class="three"><button class="ghost" data-act="fphoto">${ICON.cam}По фото</button><button class="ghost" data-act="ftext">${ICON.pen}Описать</button><button class="ghost" data-act="fprod">${ICON.list}Продукты</button></div>
+  <section class="card">${L.length?L.map((e,i)=>`<div class="fe"><div><b>${esc(e.n)}</b><p class="mut">${e.g?Math.round(e.g)+' г · ':''}Б ${r1(e.p)} · Ж ${r1(e.f)} · У ${r1(e.c)}</p></div><div class="r"><b>${Math.round(e.kcal)}</b><span class="mut">ккал</span></div><button class="icon" data-act="fdel" data-i="${i}" aria-label="Удалить">×</button></div>`).join(''):'<p class="empty">Пока ничего не записано</p>'}
+  <button class="ghost sm" style="margin-top:10px" data-act="fman">+ Вручную</button></section>
+  <section class="card"><div class="chead"><h2>Неделя</h2><span class="mut">ккал · цель ${G.kcal}</span></div>
+  <div class="wk">${days.map(d=>{const s=foodSum(d);return `<div><span>${s.kcal?Math.round(s.kcal):''}</span><i class="${s.kcal>G.kcal?'over':''}${d===foodDay?' today':''}" style="height:${Math.max(2,s.kcal/mx*80)}px"></i><span>${esc(new Date(d+'T12:00').toLocaleDateString('ru-RU',{weekday:'short'}))}</span></div>`}).join('')}</div>
+  <p class="sub" style="margin-top:10px">Белок выполнен: ${days.filter(d=>foodSum(d).p>=G.p).length} из 7 дней</p></section>`;
+}
+const entryForm=(e,note)=>`<div class="ph2"><h2>${e.id?'Запись':'Новая запись'}</h2><button class="icon" data-act="close" aria-label="Закрыть">×</button></div>
+${note?`<p class="note">${esc(note)}</p>`:''}
+<label class="fl">Что съел<input id="en" value="${esc(e.n||'')}" placeholder="Например, омлет из 3 яиц"></label>
+<div class="g4"><label class="fl">Граммы<input id="eg" inputmode="decimal" value="${esc(e.g||'')}"></label><label class="fl">Ккал<input id="ek" inputmode="decimal" value="${esc(e.kcal!=null?Math.round(e.kcal):'')}"></label><label class="fl">Белки<input id="ep" inputmode="decimal" value="${esc(e.p!=null?r1(e.p):'')}"></label><label class="fl">Жиры<input id="ef" inputmode="decimal" value="${esc(e.f!=null?r1(e.f):'')}"></label></div>
+<div class="g4"><label class="fl">Чист. угл.<input id="ec" inputmode="decimal" value="${esc(e.c!=null?r1(e.c):'')}"></label></div>
+<label class="chkl"><input type="checkbox" id="esv"> Сохранить в «Мои продукты» (пересчитаю на 100 г)</label>
+<button class="go" data-act="fsave">Записать</button>`;
+const prodList=q=>{q=(q||'').trim().toLowerCase();const L=state.foods.filter(f=>!q||f.n.toLowerCase().includes(q));return L.map(f=>`<button class="pi" data-act="fpick" data-id="${esc(f.id)}"><b>${esc(f.n)}</b><span class="mut">на 100 г: ${Math.round(f.kcal)} ккал · Б ${r1(f.p)} · Ж ${r1(f.f)} · У ${r1(f.c)}${f.seed?' · примерно':''}</span></button>`).join('')||'<p class="empty">Не нашлось</p>'};
+const prodHTML=()=>`<div class="ph2"><h2>Мои продукты</h2><button class="icon" data-act="close" aria-label="Закрыть">×</button></div><input id="fq" placeholder="Поиск" autocomplete="off"><div id="flist">${prodList('')}</div>`;
+function gramsHTML(f){return `<div class="ph2"><h2>${esc(f.n)}</h2><button class="icon" data-act="close" aria-label="Закрыть">×</button></div><label class="fl">Сколько грамм<input id="fg" inputmode="decimal" value="100" data-id="${esc(f.id)}"></label><p class="note" id="fgres"></p><div class="fin"><button class="go" data-act="faddg" data-id="${esc(f.id)}">Записать</button><button class="ghost danger" data-act="fprodDel" data-id="${esc(f.id)}">Удалить продукт</button></div>`}
+const gcalc=(f,g)=>({n:f.n,g,kcal:f.kcal*g/100,p:f.p*g/100,f:f.f*g/100,c:f.c*g/100});
+function addEntry(e){(meals[foodDay]=meals[foodDay]||[]).push({id:'e'+Date.now(),t:Date.now(),n:e.n,g:+e.g||0,kcal:+e.kcal||0,p:+e.p||0,f:+e.f||0,c:+e.c||0});saveFood(foodDay);hap('n','success')}
+async function resizeImg(file){
+  const url=URL.createObjectURL(file);try{const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=url});
+  const k=Math.min(1,1024/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+  return c.toDataURL('image/jpeg',.82).split(',')[1]}finally{URL.revokeObjectURL(url)}
+}
+async function analyze(body){
+  openSheet(`<p class="askm">Считаю КБЖУ…</p><p class="sub">Обычно 5–15 секунд</p>`);
+  try{const d=await api('/food',body);if($('#sheet').hidden)return;
+    openSheet(entryForm({n:d.name,g:d.grams,kcal:d.kcal,p:d.protein,f:d.fat,c:d.carbs_net},'Оценка ИИ'+(d.confidence?` (уверенность: ${({low:'низкая',medium:'средняя',high:'высокая'})[d.confidence]||d.confidence})`:'')+'. Проверь и поправь.'+(d.note?' '+d.note:'')))}
+  catch(er){openSheet(`<div class="ph2"><h2>Не получилось</h2><button class="icon" data-act="close" aria-label="Закрыть">×</button></div><p class="note">${esc(er.message)}</p><button class="go" data-act="fman">Ввести вручную</button>`)}
+}
+
+/* ============ прогресс ============ */
+let chartEx=null,chartRO=null,libF='';
+function series(id){return history.filter(h=>h.ex.some(x=>x.ex===id)).map(h=>{const x=h.ex.find(e=>e.ex===id);const b=Math.max(...x.sets.map(e1));return{t:h.start,v:b>0?b:Math.max(...x.sets.map(s=>s.r)),bw:!(b>0)}}).reverse()}
+function vHistory(){
+  const H=history,wk=H.filter(h=>h.start>Date.now()-7*864e5);
+  const ids=[...new Set(H.flatMap(h=>h.ex.map(x=>x.ex)))];
+  if(!ids.includes(chartEx))chartEx=ids[0]||null;
+  const S=chartEx?series(chartEx):[],unit=S[0]&&S[0].bw?'повт.':'кг',delta=S.length>1?S[S.length-1].v-S[0].v:0;
+  return `<header class="ph"><h1>Прогресс</h1><p class="sub">Журнал и расчётный максимум</p></header>
+  <div class="tiles"><div class="tile"><b>${H.length}</b><span>всего</span></div><div class="tile"><b>${wk.length}</b><span>за 7 дней</span></div><div class="tile"><b>${fmtT(wk.reduce((a,h)=>a+volOf(h),0))}</b><span>тоннаж, 7 дн.</span></div></div>
+  <section class="card"><div class="chead"><h2>Динамика</h2>${ids.length?`<select id="chsel" aria-label="Упражнение">${ids.map(id=>`<option value="${esc(id)}"${id===chartEx?' selected':''}>${esc(EX[id]?.n||id)}</option>`).join('')}</select>`:''}</div>
+  <p class="sub" style="margin-top:6px">${S.length?`Лучший ${unit==='кг'?'расчётный 1ПМ':'результат'}: <b style="color:var(--ink)">${Math.round(S[S.length-1].v)} ${unit}</b>${S.length>1?` · ${delta>=0?'+':''}${Math.round(delta)} ${unit} с первой записи`:''}`:'Заверши тренировку — появится график.'}</p>
+  <div class="fig"><svg id="chs"></svg></div></section>
+  <div class="chead" style="margin:22px 0 10px"><h2>История</h2>${H.length?'<button class="ghost sm" data-act="sendcsv">'+ICON.send+' CSV в чат</button>':''}</div>`+
+  (H.length?H.map(h=>`<details class="hs"><summary><div><b>${esc(h.name)}</b><span class="mut">${fmtDate(h.start)} · ${fmtMin((h.end-h.start)/6e4)} · ${fmtT(volOf(h))}</span></div><span class="chev"></span></summary><ul>${h.ex.map(x=>`<li><span>${esc(EX[x.ex]?.n||x.ex)}</span><span class="mut">${x.sets.map(s=>(s.w?fmtW(s.w)+'×':'')+s.r).join(', ')}</span></li>`).join('')}</ul><div class="srow"><button class="ghost sm" data-act="hsend" data-id="${esc(h.id)}">${ICON.send} Поделиться</button><button class="ghost sm danger" data-act="hdel" data-id="${esc(h.id)}">Удалить</button></div></details>`).join(''):'<p class="empty">Пока пусто</p>');
+}
+function drawChart(){
+  const s=$('#chs');if(!s)return;const W=s.clientWidth,H=s.clientHeight,S=chartEx?series(chartEx):[];
+  if(S.length<2){s.innerHTML=`<text class="ct" x="${W/2}" y="${H/2}" text-anchor="middle">${S.length?'Нужно минимум две тренировки':'Нет данных'}</text>`;return}
+  const L=38,R=14,T=14,B=26,t0=S[0].t,t1=S[S.length-1].t,vs=S.map(p=>p.v),lo=Math.min(...vs),hi=Math.max(...vs),pad=(hi-lo)*.15||5,y0=lo-pad,y1=hi+pad;
+  const X=t=>L+(W-L-R)*((t-t0)/Math.max(1,t1-t0)),Y=v=>T+(H-T-B)*(1-(v-y0)/(y1-y0));
+  const d=S.map((p,i)=>(i?'L':'M')+X(p.t).toFixed(1)+' '+Y(p.v).toFixed(1)).join('');
+  s.innerHTML=[y0+pad,(y0+y1)/2,y1-pad].map(v=>`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="#303236"/><text class="ct" x="${L-6}" y="${Y(v)+4}" text-anchor="end">${Math.round(v)}</text>`).join('')+
+  `<path d="${d}" fill="none" stroke="#e5392b" stroke-width="2.5" stroke-linejoin="round"/>`+S.map(p=>`<circle cx="${X(p.t)}" cy="${Y(p.v)}" r="4" fill="#0c0d0e" stroke="#f3a052" stroke-width="2"/>`).join('')+
+  (W>300?`<text class="ct" x="${L}" y="${H-6}">${esc(fmtDate(t0))}</text><text class="ct" x="${W-R}" y="${H-6}" text-anchor="end">${esc(fmtDate(t1))}</text>`:'');
+}
+function sessionText(h){return `${h.name} — ${fmtDate(h.start)}\n${fmtMin((h.end-h.start)/6e4)} · тоннаж ${fmtT(volOf(h))}\n\n`+h.ex.map(x=>`${EX[x.ex]?.n||x.ex}: `+x.sets.map(s=>(s.w?fmtW(s.w)+'×':'')+s.r).join(', ')).join('\n')}
+function csv(){const q=v=>'"'+String(v).replace(/"/g,'""')+'"';return 'date;workout;exercise;set;weight_kg;reps\n'+history.slice().reverse().flatMap(h=>h.ex.flatMap(x=>x.sets.map((s,i)=>[dkey(h.start),q(h.name),q(EX[x.ex]?.n||x.ex),i+1,String(s.w).replace('.',','),s.r].join(';')))).join('\n')}
+
+/* ============ упражнения ============ */
+function vLibrary(){
+  const ids=Object.keys(EX).filter(id=>!libF||EX[id].p.includes(libF)||EX[id].s.includes(libF));
+  const v={};if(libF){v[libF]=1;ids.forEach(id=>{const e=EX[id];[...e.p,...e.s].forEach(m=>{if(m!==libF)v[m]=Math.max(v[m]||0,.25)})})}
+  const best=id=>{const S=series(id);return S.length?Math.round(Math.max(...S.map(p=>p.v)))+(S[0].bw?' повт.':' кг'):''};
+  return `<header class="ph"><h1>Упражнения</h1><p class="sub">Нажми на мышцу на карте</p></header><div class="libmap">${bodySVG(v,true)}</div>
+  <div class="chips">${['',...Object.keys(M)].map(k=>`<button class="chip${libF===k?' on':''}" data-act="mf" data-m="${k}">${k?M[k]:'Все'}</button>`).join('')}</div>`+
+  ['push','pull','legs'].map(c=>{const L=ids.filter(id=>EX[id].c===c);return L.length?`<p class="gh">${CAT[c]} · ${L.length}</p>`+L.map(id=>{const e=EX[id],b=best(id);return `<div class="li"><div class="lt"><h3>${esc(e.n)}</h3>${b?`<span class="ctag">1ПМ ${esc(b)}</span>`:''}</div><p class="mut">${mline(e)}</p>${e.t?`<p>${esc(e.t)}</p>`:''}</div>`}).join(''):''}).join('')+
+  `<button class="add" data-act="newex">+ Своё упражнение</button>`;
+}
+
+/* ============ настройки ============ */
+function vSettings(){
+  const S=state.settings,G=S.goals,u=tg&&tg.initDataUnsafe&&tg.initDataUnsafe.user;
+  return `<header class="ph"><h1>Настройки</h1><p class="sub">${CS?'Данные хранятся в облаке Telegram':'Открыто вне Telegram — данные только в этом браузере'}</p></header>
+  <section class="card set"><h2>Цели питания на день</h2>
+  <label>Калории<input data-goal="kcal" inputmode="numeric" value="${G.kcal}"></label><label>Белок, г<input data-goal="p" inputmode="numeric" value="${G.p}"></label><label>Жиры, г<input data-goal="f" inputmode="numeric" value="${G.f}"></label><label>Чистые углеводы, г<input data-goal="c" inputmode="numeric" value="${G.c}"></label></section>
+  <section class="card set"><h2>Тренировки</h2>
+  <label>Отдых между подходами<select id="restsel">${[60,90,120,150,180,240].map(s=>`<option value="${s}"${s===S.rest?' selected':''}>${fmtDur(s*1000)}</option>`).join('')}</select></label>
+  <label>Тренировок подряд до отдыха<select id="daysel">${[3,4,5,6].map(n=>`<option value="${n}"${n===S.days?' selected':''}>${n}</option>`).join('')}</select></label></section>
+  <section class="card set"><h2>ИИ-сервер</h2><p class="sub" style="margin-top:6px">Адрес Cloudflare Worker: нужен для тренера, КБЖУ по фото и отправки файлов в чат.</p>
+  <label style="display:grid"><input class="wide" id="apiurl" placeholder="https://ppl-coach.имя.workers.dev" value="${esc(S.api)}" autocomplete="off"></label>
+  ${u?`<p class="sub">Твой Telegram ID для настройки сервера: <b style="color:var(--ink)">${esc(u.id)}</b></p>`:''}
+  <div class="srow"><button class="ghost sm" data-act="apitest">Проверить связь</button></div></section>
+  <section class="card set"><h2>Данные</h2><div class="srow"><button class="ghost sm" data-act="sendbackup">${ICON.send} Бэкап в чат</button><button class="ghost sm" data-act="export">Скопировать бэкап</button><button class="ghost sm" data-act="importopen">Импорт</button></div></section>`;
+}
+
+/* ============ рендер ============ */
+const VIEWS={program:vProgram,workout:vWorkout,food:vFood,history:vHistory,library:vLibrary,settings:vSettings,agent:vAgent};
+const view=()=>{const h=location.hash.slice(1);return VIEWS[h]?h:'program'};
+function render(){
+  if(!state)return;
+  const v=view();$('#app').innerHTML=VIEWS[v]();
+  document.querySelectorAll('#nav a').forEach(a=>{a.classList.toggle('on',a.dataset.v===v);if(a.dataset.v==='workout')a.classList.toggle('live',!!draft)});
+  if(chartRO){chartRO.disconnect();chartRO=null}
+  const s=$('#chs');if(s){chartRO=new ResizeObserver(drawChart);chartRO.observe(s)}
+  const co=$('#cout');if(co)co.textContent=coachAns;
+}
+
+/* ============ шторка ============ */
+let askR=null,pickCb=null,pickQ='',pickCat='',editD=null,editI=-1,curFood=null;
+const backH=()=>closeSheet();
+const openSheet=h=>{$('#panel').innerHTML=h;$('#sheet').hidden=false;if(tgv('6.1')){tg.BackButton.offClick(backH);tg.BackButton.onClick(backH);tg.BackButton.show()}};
+const closeSheet=()=>{$('#sheet').hidden=true;$('#panel').innerHTML='';if(tgv('6.1'))tg.BackButton.hide();if(askR){const r=askR;askR=null;r(false)}};
+const ask=(msg,ok)=>new Promise(r=>{openSheet(`<p class="askm">${esc(msg)}</p><div class="fin"><button class="go" data-act="askok">${esc(ok||'Да')}</button><button class="ghost" data-act="askno">Отмена</button></div>`);askR=r});
+function pickList(){const q=pickQ.trim().toLowerCase();return Object.keys(EX).filter(id=>(!pickCat||EX[id].c===pickCat)&&(!q||EX[id].n.toLowerCase().includes(q)||EX[id].p.some(m=>M[m].toLowerCase().includes(q)))).map(id=>`<button class="pi" data-act="pick" data-id="${esc(id)}"><b>${esc(EX[id].n)}</b><span class="mut">${esc(EX[id].p.map(m=>M[m]).join(', '))}</span></button>`).join('')||'<p class="empty">Ничего не нашлось</p>'}
+const pickerHTML=()=>`<div class="ph2"><h2>Добавить упражнение</h2><button class="icon" data-act="close" aria-label="Закрыть">×</button></div><input id="psearch" placeholder="Поиск: название или мышца" value="${esc(pickQ)}" autocomplete="off"><div class="chips" style="margin-top:10px">${['','push','pull','legs'].map(c=>`<button class="chip${pickCat===c?' on':''}" data-act="pcat" data-c="${c}">${c?CAT[c]:'Все'}</button>`).join('')}</div><div id="plist">${pickList()}</div><button class="add" style="margin-top:12px" data-act="newex">+ Своё упражнение</button>`;
+const openPicker=cb=>{pickCb=cb;pickQ='';pickCat='';openSheet(pickerHTML())};
+const msel=(id,lbl,opt)=>`<label class="fl">${lbl}<select id="${id}">${opt?'<option value="">—</option>':''}${Object.keys(M).map(k=>`<option value="${k}">${M[k]}</option>`).join('')}</select></label>`;
+const newexHTML=()=>`<div class="ph2"><h2>Своё упражнение</h2><button class="icon" data-act="close" aria-label="Закрыть">×</button></div><label class="fl">Название<input id="nxn" placeholder="Например, Пуловер на блоке"></label><label class="fl">Категория<select id="nxc"><option value="push">Push</option><option value="pull">Pull</option><option value="legs">Legs</option></select></label>${msel('nxp','Основная мышца')}${msel('nxs','Вспомогательная',1)}<label class="fl">Подсказка по технике<input id="nxt" placeholder="Необязательно"></label><button class="go" data-act="newexsave">Создать</button>`;
+function editHTML(){const d=editD;return `<div class="ph2"><h2>${editI<0?'Новый день':'Изменить день'}</h2><button class="icon" data-act="close" aria-label="Закрыть">×</button></div>
+<label class="fl">Название<input data-ef="name" value="${esc(d.name)}"></label>
+<div>${d.items.map((x,i)=>`<div class="er"><div class="en"><b>${esc(EX[x.ex]?.n||x.ex)}</b><span class="mut">${esc((EX[x.ex]?.p||[]).map(m=>M[m]).join(', '))}</span></div><label>Подх.<input data-ef="sets" data-i="${i}" inputmode="numeric" value="${esc(x.sets)}"></label><label>Повт.<input data-ef="reps" data-i="${i}" value="${esc(x.reps)}"></label><button class="icon" data-act="eup" data-i="${i}" aria-label="Выше"${i?'':' disabled'}>↑</button><button class="icon" data-act="erm" data-i="${i}" aria-label="Убрать">×</button></div>`).join('')||'<p class="empty">Пока пусто</p>'}</div>
+<button class="add" style="margin-top:10px" data-act="eadd">+ Упражнение</button><div class="fin"><button class="go" data-act="esave">Сохранить</button>${editI>0?'<button class="ghost" data-act="dmove">↑ Поставить раньше в цикле</button>':''}${editI>=0&&state.program.length>1?'<button class="ghost danger" data-act="edel">Удалить день</button>':''}</div>`}
+
+/* ============ таймер ============ */
+let rest=null,ac=null;
+const startRest=()=>{const t=(state.settings.rest||120)*1000;rest={end:Date.now()+t,total:t,beeped:false};$('#rest').hidden=false;tick()};
+const stopRest=()=>{rest=null;$('#rest').hidden=true;$('#rest').classList.remove('over')};
+function beep(){try{if(ac)[0,.25,.5].forEach(d=>{const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=880;g.gain.value=.15;o.connect(g);g.connect(ac.destination);o.start(ac.currentTime+d);o.stop(ac.currentTime+d+.15)})}catch(e){}hap('n','warning');try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(e){}}
+function tick(){
+  const el=$('#elapsed');if(el&&draft)el.textContent=fmtDur(Date.now()-draft.start);
+  if(!rest)return;const left=rest.end-Date.now();
+  $('#rtime').textContent=left>0?fmtDur(left+999):'Пора!';$('#rfill').style.width=Math.max(0,left/rest.total*100)+'%';
+  if(left<=0&&!rest.beeped){rest.beeped=true;$('#rest').classList.add('over');beep();setTimeout(()=>{if(rest&&rest.beeped)stopRest()},6000)}
+}
+setInterval(tick,250);
+let tt=null;
+function toast(m){const t=$('#toast');t.textContent=m;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,2600)}
+function startDay(i){const d=state.program[i];draft={day:d.id,name:d.name,start:Date.now(),items:d.items.map(x=>({ex:x.ex,target:x.reps,sets:Array.from({length:Math.max(1,+x.sets||3)},()=>({w:'',r:'',done:false}))}))};saveDraft();hap('i','medium');if(location.hash==='#workout')render();else location.hash='workout'}
+async function share(text){
+  if(state.settings.api){try{await api('/send',{text});toast('Отправлено в чат с ботом');return}catch(e){toast(e.message)}}
+  if(tgv('6.1')){tg.openTelegramLink('https://t.me/share/url?url='+encodeURIComponent(text));return}
+  copyText(text);
+}
+async function copyText(t){try{await navigator.clipboard.writeText(t);toast('Скопировано')}catch(e){openSheet(`<div class="ph2"><h2>Скопируй</h2><button class="icon" data-act="close" aria-label="Закрыть">×</button></div><textarea readonly>${esc(t)}</textarea>`)}}
+const backup=()=>({app:'ppl-tg',v:2,state,history,meals,chat});
+function doImport(o){
+  if(o&&o.app==='ppl-tg'){state=o.state;history=o.history||[];meals=o.meals||{};chat=Array.isArray(o.chat)?o.chat:chat;if(chat.length)putBlob('chat',chat)}
+  else if(o&&Array.isArray(o.program)&&Array.isArray(o.history)){const d=defaults();state={...d,program:o.program,custom:o.custom||[],anchor:o.anchor||d.anchor,settings:{...d.settings,rest:o.settings?.rest||120,days:o.settings?.days||6}};history=o.history}
+  else throw 0;
+  state.foods=state.foods||defaults().foods;state.settings.goals=state.settings.goals||defaults().settings.goals;state.profile=state.profile||{};state.weights=state.weights||{};
+  history.sort((a,b)=>b.start-a.start);addCustom();
+  putBlob('core',state);new Set(history.map(h=>mkey(h.start))).forEach(k=>putBlob('h'+k,history.filter(h=>mkey(h.start)===k)));
+  new Set(Object.keys(meals).map(d=>d.slice(0,4)+d.slice(5,7))).forEach(k=>{const o={};for(const d in meals)if(d.slice(0,4)+d.slice(5,7)===k)o[d]=meals[d];putBlob('f'+k,o)});
+}
+
+/* ============ события ============ */
+document.addEventListener('click',async e=>{
+  if(e.target===$('#sheet')){closeSheet();return}
+  const mp=e.target.closest('.click [data-m]');if(mp){libF=libF===mp.dataset.m?'':mp.dataset.m;hap('s');render();return}
+  const b=e.target.closest('[data-act]');if(!b)return;
+  const a=b.dataset.act,i=+b.dataset.i,j=+b.dataset.j;
+  switch(a){
+  case 'start':{if(draft&&!(await ask('Уже идёт «'+draft.name+'». Начать новую вместо неё?','Начать новую')))return;stopRest();startDay(+b.dataset.d);break}
+  case 'edit':editI=+b.dataset.d;editD=JSON.parse(JSON.stringify(state.program[editI]));openSheet(editHTML());break;
+  case 'addday':editI=-1;editD={id:'d'+Date.now(),name:'Новый день',items:[]};openSheet(editHTML());break;
+  case 'eup':{const t=editD.items;[t[i-1],t[i]]=[t[i],t[i-1]];openSheet(editHTML());break}
+  case 'erm':editD.items.splice(i,1);openSheet(editHTML());break;
+  case 'eadd':openPicker(id=>{editD.items.push({ex:id,sets:3,reps:'8–12'});openSheet(editHTML())});break;
+  case 'esave':{editD.name=editD.name.trim()||'Без названия';editD.items.forEach(x=>{x.sets=Math.min(10,Math.max(1,parseInt(x.sets)||3))});if(editI<0)state.program.push(editD);else state.program[editI]=editD;closeSheet();saveCore();render();toast('Программа сохранена');break}
+  case 'dmove':{const P=state.program,k=editI;[P[k-1],P[k]]=[P[k],P[k-1]];closeSheet();saveCore();render();break}
+  case 'edel':{const k=editI;if(await ask('Удалить день «'+state.program[k].name+'»?','Удалить')){state.program.splice(k,1);saveCore();render()}break}
+  case 'close':closeSheet();break;
+  case 'askok':{const r=askR;askR=null;closeSheet();r&&r(true);break}
+  case 'askno':closeSheet();break;
+  case 'pcat':pickCat=b.dataset.c;openSheet(pickerHTML());break;
+  case 'pick':{const cb=pickCb;pickCb=null;closeSheet();cb&&cb(b.dataset.id);break}
+  case 'newex':openSheet(newexHTML());break;
+  case 'newexsave':{const n=$('#nxn').value.trim();if(!n){toast('Введи название');return}const id='c'+Date.now(),s=$('#nxs').value;state.custom.push({id,n,c:$('#nxc').value,p:[$('#nxp').value],s:s&&s!==$('#nxp').value?[s]:[],t:$('#nxt').value.trim()});addCustom();saveCore();const cb=pickCb;pickCb=null;closeSheet();cb?cb(id):render();break}
+  case 'chk':{try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume&&ac.resume()}catch(er){}
+    const x=draft.items[i],s=x.sets[j];
+    if(s.done)s.done=false;else{const p=ph(x,j,lastFor(x.ex));if(s.w==='')s.w=p.w;if(s.r==='')s.r=p.r;if(!(num(s.r)>0)){toast('Укажи количество повторов');hap('n','error');return}s.done=true;hap('i','medium');startRest()}
+    saveDraft();render();break}
+  case 'addset':draft.items[i].sets.push({w:'',r:'',done:false});saveDraft();render();break;
+  case 'rmset':draft.items[i].sets.pop();saveDraft();render();break;
+  case 'rmex':{if(await ask('Убрать «'+(EX[draft.items[i].ex]?.n||'упражнение')+'» из тренировки?','Убрать')){draft.items.splice(i,1);saveDraft();render()}break}
+  case 'wadd':openPicker(id=>{draft.items.push({ex:id,target:'',sets:[0,1,2].map(()=>({w:'',r:'',done:false}))});saveDraft();render()});break;
+  case 'cancel':{if(await ask('Отменить тренировку? Отмеченные подходы не сохранятся.','Отменить')){draft=null;saveDraft();stopRest();render()}break}
+  case 'finish':{
+    const ex=draft.items.map(x=>({ex:x.ex,sets:x.sets.filter(s=>s.done).map(s=>({w:num(s.w)||0,r:num(s.r)||0}))})).filter(x=>x.sets.length);
+    const left=draft.items.reduce((a,x)=>a+x.sets.filter(s=>!s.done).length,0);
+    if(!ex.length){if(await ask('Ни один подход не отмечен. Отменить тренировку?','Отменить тренировку')){draft=null;saveDraft();stopRest();render()}return}
+    if(left&&!(await ask('Не отмечено подходов: '+left+'. Сохранить только выполненные?','Сохранить')))return;
+    const h={id:'h'+Date.now(),day:draft.day,name:draft.name,start:draft.start,end:Date.now(),ex};
+    history.unshift(h);saveHist(h.start);draft=null;saveDraft();stopRest();hap('n','success');location.hash='history';render();toast('Тренировка сохранена');break}
+  case 'rest+':if(rest){rest.end+=15000;rest.total+=15000}break;
+  case 'rest-':if(rest)rest.end-=15000;break;
+  case 'restskip':stopRest();break;
+  case 'hdel':{const h=history.find(x=>x.id===b.dataset.id);if(h&&await ask('Удалить эту запись?','Удалить')){history=history.filter(x=>x!==h);saveHist(h.start);render()}break}
+  case 'hsend':{const h=history.find(x=>x.id===b.dataset.id);if(h)share(sessionText(h));break}
+  case 'sendcsv':{try{await api('/send',{file:{name:'workouts.csv',content:'﻿'+csv()},text:'Тренировки: '+history.length});toast('CSV отправлен в чат')}catch(er){toast(er.message)}break}
+  case 'sendbackup':{try{await api('/send',{file:{name:'ppl-backup-'+dkey(Date.now())+'.json',content:JSON.stringify(backup())},text:'Бэкап трекера'});toast('Бэкап отправлен в чат')}catch(er){toast(er.message)}break}
+  case 'mf':libF=b.dataset.m;render();break;
+  case 'askcoach':{if(coachBusy)return;const q=($('#cq')||{}).value||'';coachBusy=true;coachAns='Думаю…';render();
+    try{const r=await api('/coach',{prompt:coachCtx(q.trim())});coachAns=r.text||'Пустой ответ'}catch(er){coachAns=er.message}
+    coachBusy=false;if(view()==='program')render();break}
+  case 'fday':{const n=+b.dataset.n,t=dkey(Date.now()),d=addD(foodDay,n);if(d<=t){foodDay=d;render()}break}
+  case 'fphoto':if(!state.settings.api){toast('Сначала подключи ИИ-сервер в настройках');location.hash='settings';return}$('#photo').click();break;
+  case 'ftext':if(!state.settings.api){toast('Сначала подключи ИИ-сервер в настройках');location.hash='settings';return}
+    openSheet(`<div class="ph2"><h2>Опиши, что съел</h2><button class="icon" data-act="close" aria-label="Закрыть">×</button></div><textarea id="ftx" placeholder="3 яйца, жаренные на 10 г сливочного масла, 50 г бекона"></textarea><button class="go" style="margin-top:12px" data-act="ftextgo">Посчитать</button>`);break;
+  case 'ftextgo':{const t=$('#ftx').value.trim();if(t)analyze({text:t});break}
+  case 'fman':openSheet(entryForm({}));break;
+  case 'fsave':{const e={n:$('#en').value.trim()||'Без названия',g:num($('#eg').value)||0,kcal:num($('#ek').value)||0,p:num($('#ep').value)||0,f:num($('#ef').value)||0,c:num($('#ec').value)||0};
+    if(!e.kcal&&!e.p&&!e.f){toast('Заполни хотя бы калории');return}
+    if($('#esv').checked){if(e.g>0){const k=100/e.g;state.foods.unshift({id:'f'+Date.now(),n:e.n,kcal:r1(e.kcal*k),p:r1(e.p*k),f:r1(e.f*k),c:r1(e.c*k)});saveCore()}else toast('Чтобы сохранить продукт, укажи граммы')}
+    addEntry(e);closeSheet();render();break}
+  case 'fprod':openSheet(prodHTML());break;
+  case 'fpick':{curFood=state.foods.find(f=>f.id===b.dataset.id);if(curFood){openSheet(gramsHTML(curFood));updG()}break}
+  case 'faddg':{const g=num($('#fg').value);if(!(g>0)){toast('Укажи граммы');return}addEntry(gcalc(curFood,g));closeSheet();render();break}
+  case 'fprodDel':{const f=curFood;if(f&&await ask('Удалить «'+f.n+'» из продуктов?','Удалить')){state.foods=state.foods.filter(x=>x!==f);saveCore()}break}
+  case 'fdel':{const L=meals[foodDay];if(L&&L[i]&&await ask('Удалить «'+L[i].n+'»?','Удалить')){L.splice(i,1);saveFood(foodDay);render()}break}
+  case 'asend':{const t=$('#aq');if(t){const v=t.value;t.value='';agentSend(v)}break}
+  case 'aq':agentSend(b.dataset.q);break;
+  case 'anew':if(await ask('Начать новый разговор? Профиль, цели и программа останутся.','Начать')){chat=[];saveChat();render()}break;
+  case 'aok':case 'ano':case 'aundo':{const m=chat[i],x=m&&m.acts&&m.acts[j];if(!x)return;
+    try{if(a==='aok'){applyAct(x);hap('n','success');toast('Применено')}else if(a==='ano')x.st='no';else{undoAct(x);toast('Вернул как было')}}catch(er){toast(er.message)}
+    saveChat();render();break}
+  case 'wlog':logWeightUI();break;
+  case 'apitest':{try{await api('/ping',{});toast('Связь есть')}catch(er){toast(er.message)}break}
+  case 'export':copyText(JSON.stringify(backup()));break;
+  case 'importopen':openSheet(`<div class="ph2"><h2>Импорт</h2><button class="icon" data-act="close" aria-label="Закрыть">×</button></div><p class="note">Вставь бэкап из Claude-трекера или этого приложения. Тренировки и программа заменятся.</p><textarea id="imp"></textarea><button class="go" style="margin-top:10px" data-act="importdo">Импортировать</button>`);break;
+  case 'importdo':{try{doImport(JSON.parse($('#imp').value));closeSheet();render();toast('Импортировано: '+history.length+' '+plural(history.length,'тренировка','тренировки','тренировок'))}catch(er){toast('Не похоже на бэкап трекера')}break}
+  }
+});
+function updG(){const g=num(($('#fg')||{}).value)||0,o=$('#fgres');if(o&&curFood){const r=gcalc(curFood,g);o.textContent=`${Math.round(r.kcal)} ккал · Б ${r1(r.p)} · Ж ${r1(r.f)} · У ${r1(r.c)}`}}
+document.addEventListener('input',e=>{
+  const t=e.target;
+  if(t.dataset.f&&draft){const s=draft.items[+t.dataset.i]?.sets[+t.dataset.j];if(s){s[t.dataset.f]=t.value.trim();saveDraft()}}
+  else if(t.dataset.ef&&editD){if(t.dataset.ef==='name')editD.name=t.value;else editD.items[+t.dataset.i][t.dataset.ef]=t.value}
+  else if(t.id==='psearch'){pickQ=t.value;$('#plist').innerHTML=pickList()}
+  else if(t.id==='fq'){$('#flist').innerHTML=prodList(t.value)}
+  else if(t.id==='fg')updG();
+  else if(t.dataset.goal){const v=parseInt(t.value);if(v>=0){state.settings.goals[t.dataset.goal]=v;saveCore()}}
+  else if(t.id==='apiurl'){state.settings.api=t.value.trim();saveCore()}
+});
+document.addEventListener('change',async e=>{
+  const t=e.target;
+  if(t.id==='chsel'){chartEx=t.value;render()}
+  if(t.id==='restsel'){state.settings.rest=+t.value;saveCore()}
+  if(t.id==='daysel'){state.settings.days=+t.value;saveCore()}
+  if(t.id==='photo'&&t.files&&t.files[0]){const f=t.files[0];t.value='';try{const image=await resizeImg(f);analyze({image,media_type:'image/jpeg'})}catch(er){toast('Не удалось прочитать фото')}}
+});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&e.target.id==='aq'){e.preventDefault();const t=e.target.value;e.target.value='';agentSend(t);return}
+  if(e.key==='Enter'&&e.target.id==='wkg'){e.preventDefault();logWeightUI();return}if(e.key==='Escape'&&!$('#sheet').hidden)closeSheet()});
+window.addEventListener('hashchange',()=>{render();window.scrollTo(0,0)});
+
+/* ============ старт ============ */
+(async()=>{
+  try{
+    const keys=await cs.keys();
+    state=await getBlob('core');
+    if(!state||!Array.isArray(state.program)){state=defaults();await putBlob('core',state)}
+    const d=defaults();state.settings={...d.settings,...state.settings,goals:{...d.settings.goals,...(state.settings||{}).goals}};state.foods=state.foods||d.foods;state.custom=state.custom||[];state.profile=state.profile||{};state.weights=state.weights||{};
+    addCustom();
+    if(keys.includes('chat')){const c=await getBlob('chat');if(Array.isArray(c))chat=c}
+    for(const k of keys.filter(k=>/^h\d{6}$/.test(k))){const a=await getBlob(k);if(Array.isArray(a))history.push(...a)}
+    history.sort((a,b)=>b.start-a.start);
+    for(const k of keys.filter(k=>/^f\d{6}$/.test(k))){const o=await getBlob(k);if(o)Object.assign(meals,o)}
+    try{draft=JSON.parse(lsg('draft'))}catch(e){}
+    if(!draft&&keys.includes('draft'))draft=await getBlob('draft');
+  }catch(e){state=state||defaults();toast('Ошибка загрузки: '+e.message)}
+  render();
+})();
+}
+</script>
+</body>
+</html>

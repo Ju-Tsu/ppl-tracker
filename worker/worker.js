@@ -1,0 +1,309 @@
+// PPL tracker — Cloudflare Worker
+// Endpoints (POST, JSON, все требуют initData из Telegram):
+//   /ping   — проверка связи
+//   /coach  — {prompt} → {text}            быстрый ответ тренера
+//   /agent  — {messages, context} → {text, actions}  ИИ-тренер: цель → программа и питание
+//             actions — предложения (профиль, питание, программа, вес); применяет их приложение
+//             только после подтверждения пользователя
+//   /food   — {image, media_type} | {text} → КБЖУ в JSON
+//   /send   — {text?, file?:{name,content}} → бот присылает сообщение/файл в твой чат
+// Переменные окружения:
+//   BOT_TOKEN (secret)          — токен бота от @BotFather
+//   ANTHROPIC_API_KEY (secret)  — ключ Anthropic API
+//   ALLOWED_USERS               — Telegram ID через запятую (кто может пользоваться)
+//   ALLOWED_ORIGIN              — например https://ju-tsu.github.io
+//   MODEL                       — необязательно, по умолчанию claude-sonnet-5-5
+
+export default {
+  async fetch(req, env) {
+    const cors = {
+      'Access-Control-Allow-Origin': env.ALLOWED_ORIGIN || '*',
+      'Access-Control-Allow-Methods': 'POST, OPTIONS',
+      'Access-Control-Allow-Headers': 'content-type',
+      'Access-Control-Max-Age': '86400',
+    };
+    const json = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { ...cors, 'content-type': 'application/json; charset=utf-8' } });
+    if (req.method === 'OPTIONS') return new Response(null, { headers: cors });
+    if (req.method !== 'POST') return json({ error: 'Только POST' }, 405);
+
+    let body;
+    try { body = await req.json(); } catch { return json({ error: 'Некорректный JSON' }, 400); }
+
+    const user = await verifyInitData(body.initData, env.BOT_TOKEN);
+    if (!user) return json({ error: 'Открой приложение из Telegram (initData не прошёл проверку)' }, 401);
+    const allowed = (env.ALLOWED_USERS || '').split(',').map(s => s.trim()).filter(Boolean);
+    if (!allowed.length || !allowed.includes(String(user.id))) return json({ error: `Твой ID ${user.id} не в ALLOWED_USERS` }, 403);
+
+    const path = new URL(req.url).pathname;
+    try {
+      if (path === '/ping') return json({ ok: true, user: user.id });
+
+      if (path === '/coach') {
+        const prompt = String(body.prompt || '').slice(0, 20000);
+        if (!prompt) return json({ error: 'Пустой вопрос' }, 400);
+        const text = await claude(env, [{ type: 'text', text: prompt }], 'Ты — опытный тренер по бодибилдингу и спортивному питанию. Отвечай по-русски, кратко и конкретно.', 800);
+        return json({ text });
+      }
+
+      if (path === '/agent') {
+        const messages = cleanMessages(body.messages);
+        if (!messages.length) return json({ error: 'Пустой запрос' }, 400);
+        const context = String(body.context || '').slice(0, 40000);
+        const d = await claudeCall(env, {
+          max_tokens: 16000,
+          system: [
+            { type: 'text', text: AGENT_SYSTEM, cache_control: { type: 'ephemeral' } },
+            { type: 'text', text: 'Текущие данные атлета из трекера:\n' + context },
+          ],
+          tools: AGENT_TOOLS,
+          tool_choice: { type: 'auto' },
+          messages,
+        });
+        if (d.stop_reason === 'refusal') return json({ text: 'Не могу помочь с этим запросом. Переформулируй, пожалуйста.', actions: [] });
+        const blocks = d.content || [];
+        let text = blocks.filter(b => b.type === 'text').map(b => b.text).join('').trim();
+        const names = new Set(AGENT_TOOLS.map(t => t.name));
+        const actions = blocks.filter(b => b.type === 'tool_use' && names.has(b.name) && b.input && typeof b.input === 'object')
+          .map(b => ({ id: b.id, name: b.name, input: b.input }));
+        if (d.stop_reason === 'max_tokens') text += (text ? '\n\n' : '') + '(Ответ обрезан — попроси продолжить.)';
+        if (!text && !actions.length) text = 'Пустой ответ — попробуй ещё раз.';
+        return json({ text, actions });
+      }
+
+      if (path === '/food') {
+        const content = [];
+        if (body.image) {
+          if (body.image.length > 4_500_000) return json({ error: 'Фото слишком большое' }, 413);
+          content.push({ type: 'image', source: { type: 'base64', media_type: body.media_type || 'image/jpeg', data: body.image } });
+        }
+        const desc = String(body.text || '').slice(0, 2000);
+        if (!content.length && !desc) return json({ error: 'Нужно фото или описание' }, 400);
+        content.push({ type: 'text', text: (desc ? 'Описание: ' + desc + '\n' : '') +
+          'Оцени блюдо целиком (всё, что видно/описано) и верни ТОЛЬКО JSON без пояснений вокруг:\n' +
+          '{"name":"краткое название по-русски","grams":число,"kcal":число,"protein":число,"fat":число,"carbs_net":число,"confidence":"low|medium|high","note":"короткое пояснение допущений по-русски"}\n' +
+          'carbs_net — чистые углеводы (углеводы минус клетчатка). Масса в граммах для всей порции. Если на фото нет еды — верни {"error":"нет еды"}.' });
+        const raw = await claude(env, content, 'Ты нутрициолог. Оцениваешь КБЖУ блюд по фото и описаниям, учитывая масла и соусы. Отвечаешь строго JSON.', 600);
+        const m = raw.match(/\{[\s\S]*\}/);
+        if (!m) return json({ error: 'ИИ не вернул данные' }, 502);
+        const d = JSON.parse(m[0]);
+        if (d.error) return json({ error: d.error }, 422);
+        const n = v => Math.max(0, Math.round((+v || 0) * 10) / 10);
+        return json({ name: String(d.name || 'Блюдо').slice(0, 120), grams: n(d.grams), kcal: n(d.kcal), protein: n(d.protein), fat: n(d.fat), carbs_net: n(d.carbs_net), confidence: d.confidence, note: String(d.note || '').slice(0, 300) });
+      }
+
+      if (path === '/send') {
+        const text = body.text ? String(body.text).slice(0, 4000) : '';
+        if (body.file && body.file.content) {
+          const fd = new FormData();
+          fd.append('chat_id', String(user.id));
+          if (text) fd.append('caption', text.slice(0, 1000));
+          const name = String(body.file.name || 'export.txt').replace(/[^\w.\-]/g, '_');
+          fd.append('document', new Blob([String(body.file.content)], { type: 'application/octet-stream' }), name);
+          await tgApi(env, 'sendDocument', fd);
+        } else if (text) {
+          await tgApi(env, 'sendMessage', JSON.stringify({ chat_id: user.id, text }));
+        } else return json({ error: 'Нечего отправлять' }, 400);
+        return json({ ok: true });
+      }
+    } catch (e) {
+      return json({ error: String(e.message || e) }, 500);
+    }
+    return json({ error: 'Не найдено' }, 404);
+  },
+};
+
+async function verifyInitData(initData, token) {
+  if (!initData || !token) return null;
+  const p = new URLSearchParams(initData);
+  const hash = p.get('hash');
+  if (!hash) return null;
+  p.delete('hash');
+  const dcs = [...p.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([k, v]) => `${k}=${v}`).join('\n');
+  const enc = new TextEncoder();
+  const k1 = await crypto.subtle.importKey('raw', enc.encode('WebAppData'), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const secret = await crypto.subtle.sign('HMAC', k1, enc.encode(token));
+  const k2 = await crypto.subtle.importKey('raw', secret, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const sig = new Uint8Array(await crypto.subtle.sign('HMAC', k2, enc.encode(dcs)));
+  const hex = [...sig].map(b => b.toString(16).padStart(2, '0')).join('');
+  if (hex !== hash) return null;
+  if (Date.now() / 1000 - (+p.get('auth_date') || 0) > 7 * 86400) return null;
+  try { return JSON.parse(p.get('user')); } catch { return null; }
+}
+
+async function claude(env, content, system, maxTokens) {
+  const d = await claudeCall(env, { max_tokens: maxTokens, system, messages: [{ role: 'user', content }] });
+  if (d.stop_reason === 'refusal') throw new Error('ИИ отказался отвечать на этот запрос');
+  return (d.content || []).filter(b => b.type === 'text').map(b => b.text).join('').trim();
+}
+
+// Messages API через fetch (воркер — один файл без сборки, вставляется в дашборд Cloudflare).
+// fallbacks:"default" — при отказе модели API сам повторит запрос на запасной модели.
+async function claudeCall(env, params) {
+  const r = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: {
+      'x-api-key': env.ANTHROPIC_API_KEY,
+      'anthropic-version': '2023-06-01',
+      'anthropic-beta': 'server-side-fallback-2026-07-01',
+      'content-type': 'application/json',
+    },
+    body: JSON.stringify({ model: env.MODEL || 'claude-sonnet-5-5', fallbacks: 'default', ...params }),
+  });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error('Anthropic: ' + (d.error && d.error.message || r.status));
+  return d;
+}
+
+// История чата приходит от клиента: только текст, роли user/assistant, первая и последняя — user.
+function cleanMessages(list) {
+  const out = [];
+  for (const m of Array.isArray(list) ? list.slice(-40) : []) {
+    const role = m && (m.role === 'user' || m.role === 'assistant') ? m.role : null;
+    const text = role && String(m.content || '').trim().slice(0, 8000);
+    if (!text) continue;
+    if (!out.length && role !== 'user') continue;
+    const last = out[out.length - 1];
+    if (last && last.role === role) last.content += '\n\n' + text;
+    else out.push({ role, content: text });
+  }
+  while (out.length && out[out.length - 1].role !== 'user') out.pop();
+  return out;
+}
+
+const MUSCLES = ['chest', 'shoulders', 'traps', 'lats', 'lowerback', 'biceps', 'triceps', 'forearms', 'abs', 'obliques', 'quads', 'hamstrings', 'glutes', 'calves'];
+
+const AGENT_SYSTEM = `Ты — персональный тренер по силовому тренингу и спортивному питанию внутри трекера тренировок (Telegram Mini App). Отвечай по-русски.
+
+Задача: понять цель атлета и довести его до неё — выстроить и поддерживать программу тренировок и план питания, регулярно пересматривать их по фактическим данным из трекера (тренировки, питание, вес).
+
+Как работаешь:
+1. Если в данных нет профиля или в нём не хватает того, без чего план не составить (цель и срок, пол, возраст, рост, вес, опыт, сколько тренировок в неделю реально, тип питания, травмы/ограничения), — сначала спроси. Задавай 2–4 вопроса за раз, коротко. Не выдумывай недостающие данные.
+2. Когда данных хватает — сохрани профиль (update_profile), рассчитай калории и БЖУ и предложи их (set_nutrition_goals), предложи программу (set_program). Объясни расчёт в 2–4 строках: какая формула, какой дефицит/профицит и почему.
+3. При пересмотре опирайся на факты из трекера: тренд веса (среднее за неделю, а не один замер), соблюдение калорий и белка, рост рабочих весов/повторов, пропуски. Меняй план небольшими шагами (калории ±100–250 ккал, объём ±2–4 подхода на мышцу в неделю) и говори, что именно изменилось и почему.
+4. Когда атлет пишет вес — вызывай log_weight.
+5. Если тип питания в профиле задан (например, кето) — соблюдай его ограничения в рекомендациях.
+
+Инструменты не применяют изменения сразу: атлет увидит карточку и нажмёт «Применить». Поэтому всегда сначала коротко напиши словами, что предлагаешь, и потом вызывай инструмент. Для программы используй только id упражнений из библиотеки в данных; если нужного упражнения нет — добавь его через new_exercises в set_program.
+
+Безопасность: не ставь диагнозов и не назначай лекарства. При боли, травмах, хронических болезнях, беременности, расстройствах пищевого поведения — советуй обратиться к врачу и делай план консервативнее. Не предлагай калорийность ниже примерного основного обмена и темп снижения веса быстрее ~1% массы тела в неделю.
+
+Формат: текст для экрана телефона. Короткие абзацы, списки через «- », без таблиц и заголовков. Обычно до 150 слов; подробнее — только когда показываешь новый план.`;
+
+const AGENT_TOOLS = [
+  {
+    name: 'update_profile',
+    description: 'Сохранить или обновить профиль атлета и его цель. Передавай только поля, которые узнал или которые изменились.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        goal: { type: 'string', description: 'Цель своими словами, конкретно: что, сколько, к какому сроку' },
+        goal_type: { type: 'string', enum: ['fat_loss', 'muscle_gain', 'recomposition', 'strength', 'maintenance', 'health'] },
+        target_weight_kg: { type: 'number' },
+        deadline: { type: 'string', description: 'YYYY-MM-DD' },
+        sex: { type: 'string', enum: ['m', 'f'] },
+        age: { type: 'integer' },
+        height_cm: { type: 'number' },
+        weight_kg: { type: 'number' },
+        experience: { type: 'string', description: 'Стаж и уровень' },
+        sessions_per_week: { type: 'integer' },
+        diet: { type: 'string', description: 'Тип питания и предпочтения, например «строгое кето»' },
+        activity: { type: 'string', description: 'Активность вне зала: работа, шаги, кардио' },
+        limitations: { type: 'string', description: 'Травмы, ограничения, оборудование' },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'set_nutrition_goals',
+    description: 'Предложить дневные цели питания. Атлет применит их кнопкой.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        kcal: { type: 'integer' },
+        protein_g: { type: 'integer' },
+        fat_g: { type: 'integer' },
+        carbs_net_g: { type: 'integer', description: 'Чистые углеводы (без клетчатки)' },
+        reason: { type: 'string', description: 'Коротко: из чего получены цифры' },
+      },
+      required: ['kcal', 'protein_g', 'fat_g', 'carbs_net_g', 'reason'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'set_program',
+    description: 'Предложить новую программу тренировок целиком (заменит текущую). Дни идут по кругу; после sessions_before_rest тренировок подряд — день отдыха.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        days: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              name: { type: 'string' },
+              items: {
+                type: 'array',
+                items: {
+                  type: 'object',
+                  properties: {
+                    ex: { type: 'string', description: 'id упражнения из библиотеки или из new_exercises' },
+                    sets: { type: 'integer' },
+                    reps: { type: 'string', description: 'Диапазон повторов, например «8–12»' },
+                  },
+                  required: ['ex', 'sets', 'reps'],
+                  additionalProperties: false,
+                },
+              },
+            },
+            required: ['name', 'items'],
+            additionalProperties: false,
+          },
+        },
+        sessions_before_rest: { type: 'integer', description: 'Сколько тренировок подряд до дня отдыха (3–6)' },
+        new_exercises: {
+          type: 'array',
+          description: 'Упражнения, которых нет в библиотеке',
+          items: {
+            type: 'object',
+            properties: {
+              id: { type: 'string', description: 'латиница, начинается с a_' },
+              name: { type: 'string' },
+              category: { type: 'string', enum: ['push', 'pull', 'legs'] },
+              primary: { type: 'array', items: { type: 'string', enum: MUSCLES } },
+              secondary: { type: 'array', items: { type: 'string', enum: MUSCLES } },
+              tip: { type: 'string', description: 'Подсказка по технике, 1 предложение' },
+            },
+            required: ['id', 'name', 'category', 'primary'],
+            additionalProperties: false,
+          },
+        },
+        reason: { type: 'string' },
+      },
+      required: ['days', 'reason'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'log_weight',
+    description: 'Записать вес тела атлета.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        kg: { type: 'number' },
+        date: { type: 'string', description: 'YYYY-MM-DD, по умолчанию сегодня' },
+      },
+      required: ['kg'],
+      additionalProperties: false,
+    },
+  },
+];
+
+async function tgApi(env, method, body) {
+  const isForm = body instanceof FormData;
+  const r = await fetch(`https://api.telegram.org/bot${env.BOT_TOKEN}/${method}`, {
+    method: 'POST', body, headers: isForm ? undefined : { 'content-type': 'application/json' },
+  });
+  const d = await r.json().catch(() => ({}));
+  if (!d.ok) throw new Error('Telegram: ' + (d.description || r.status) + (/chat not found|blocked/i.test(d.description || '') ? ' — нажми /start у бота' : ''));
+  return d;
+}
