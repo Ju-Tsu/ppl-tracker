@@ -25,6 +25,11 @@ const click=(d,s)=>{const e=typeof s==='string'?d.querySelector(s):s;if(!e)throw
   assert.ok(d.querySelector('.ph h1').textContent.includes('ИИ-тренер'));
   w.eval("state.settings.api='https://w.test'");
 
+  // 0) Телефон: Enter в поле чата не отправляет; при вводе прячется нижняя панель
+  const aq=d.querySelector('#aq');aq.value='строка';aq.dispatchEvent(new w.KeyboardEvent('keydown',{key:'Enter',bubbles:true}));await sleep(20);
+  assert.strictEqual(sent.length,0,'Enter не отправляет');aq.value='';
+  aq.dispatchEvent(new w.FocusEvent('focusin',{bubbles:true}));assert.ok(d.body.classList.contains('kb'),'панель спрятана при вводе');
+  aq.dispatchEvent(new w.FocusEvent('focusout',{bubbles:true}));await sleep(200);assert.ok(!d.body.classList.contains('kb'));
   // 1) Цель → профиль и вес применяются сразу, питание ждёт подтверждения
   setReply(()=>({text:'Принял. Предлагаю питание под дефицит.',actions:[
     {id:'t1',name:'update_profile',input:{goal:'−6 кг к марту',goal_type:'fat_loss',sex:'m',age:34,height_cm:182,weight_kg:90,diet:'строгое кето'}},

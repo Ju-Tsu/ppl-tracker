@@ -7,6 +7,9 @@ const click=s=>{const e=typeof s==='string'?d.querySelector(s):s;if(!e)throw new
 const txt=s=>(d.querySelector(s)||{}).textContent?.replace(/\s+/g,' ').trim();
 (async()=>{
  await sleep(300);
+ console.log('welcome:',txt('.wel h1'),'| nav hidden:',d.body.classList.contains('welcome'));
+ click('[data-act=welgo]');await sleep(50);
+ console.log('after welcome hash:',w.location.hash);
  console.log('coach:',txt('.coach .ch'),'|',txt('.coach .cp'));
  console.log('days:',[...d.querySelectorAll('.day h2')].map(e=>e.textContent).join(', '));
  // import v1 backup from Claude tracker
