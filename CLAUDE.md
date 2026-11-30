@@ -16,7 +16,7 @@
 - `tests/fixture-v1.json` — синтетический бэкап формата Claude-трекера (реальные данные в репо НЕ класть).
 
 ## Данные (index.html)
-- Хранилище: Telegram CloudStorage (≤1024 ключей, значение ≤4096 символов) → блобы режутся на чанки по 3800 символов: ключ `name` = число чанков, `name_0..n`. Вне Telegram — localStorage с префиксом `ppl:`.
+- Хранилище: Telegram CloudStorage (≤1024 ключей, значение ≤4096 символов) → блобы режутся на чанки по 3800 символов и пишутся версиями: ключ `name` = `версия.число_чанков`, чанки `name_версия_0..n` (старый формат: `name` = число, `name_0..n` — читается). Новая версия включается одной записью `name`, старые чанки удаляются после. Ошибка облака при чтении — исключение (`loadFailed`), а не «пусто»: тогда ничего не перезаписывается. Вне Telegram — localStorage с префиксом `ppl:`.
 - Ключи: `core` (settings, program, custom, anchor, foods, profile, weights), `hYYYYMM` (тренировки за месяц), `fYYYYMM` (питание за месяц, `{ 'YYYY-MM-DD': [entries] }`), `draft` (идущая тренировка), `chat` (переписка с ИИ-тренером).
 - `state.settings = {rest, days, api, goals:{kcal,p,f,c}}`; тренировка в истории: `{id, day, name, start, end, ex:[{ex, sets:[{w,r}]}]}`; запись еды: `{id,t,n,g,kcal,p,f,c}` (c = чистые углеводы).
 - Импорт принимает и бэкап Claude-трекера (`{program, history, custom, anchor, settings}`), и свой (`{app:'ppl-tg', state, history, meals}`).
