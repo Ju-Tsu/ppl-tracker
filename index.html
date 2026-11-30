@@ -240,38 +240,51 @@ const EX={};
 BASE.forEach(([id,n,c,p,s,t])=>EX[id]={n,c,p:p.split(' ').filter(Boolean),s:s.split(' ').filter(Boolean),t});
 const SEEDF=[['Яйцо куриное',155,13,11,1],['Куриная грудка (сырая)',110,23,1.5,0],['Куриное бедро без кожи (сырое)',145,19,8,0],['Говяжий фарш 20%',254,17,20,0],['Лосось',208,20,13,0],['Бекон',400,14,38,1],['Сыр твёрдый',360,25,28,1],['Сливочное масло',717,1,81,0],['Оливковое масло',884,0,100,0],['Сливки 33%',322,2,33,3],['Авокадо',160,2,15,2],['Брокколи',34,3,0.4,4],['Огурец',15,0.7,0.1,3],['Протеин изолят',370,85,1,3]];
 const DEF={"program": [{"id": "chest", "name": "Грудь и плечи", "items": [{"ex": "c_chestpress", "sets": 5, "reps": "6–10"}, {"ex": "c_arnold", "sets": 5, "reps": "10"}, {"ex": "c_pecdeck", "sets": 5, "reps": "10–12"}, {"ex": "c_uprow", "sets": 5, "reps": "10"}, {"ex": "c_ohdb", "sets": 5, "reps": "8–10"}, {"ex": "c_preachrev", "sets": 5, "reps": "10"}, {"ex": "c_preach", "sets": 5, "reps": "10"}]}, {"id": "legs", "name": "Ноги", "items": [{"ex": "squat", "sets": 4, "reps": "6–10"}, {"ex": "rdl", "sets": 4, "reps": "8–10"}, {"ex": "legext", "sets": 4, "reps": "10"}, {"ex": "c_seatcurl", "sets": 4, "reps": "10"}, {"ex": "legpress", "sets": 4, "reps": "8–10"}]}, {"id": "back", "name": "Спина", "items": [{"ex": "latpd", "sets": 5, "reps": "10"}, {"ex": "c_rowneutral", "sets": 5, "reps": "10"}, {"ex": "c_rowiso", "sets": 5, "reps": "10"}, {"ex": "c_reardelt", "sets": 5, "reps": "10"}, {"ex": "shrug", "sets": 5, "reps": "10–12"}, {"ex": "facepull", "sets": 5, "reps": "10"}]}], "custom": [{"id": "c_chestpress", "n": "Жим от груди сидя в тренажёре", "c": "push", "p": ["chest"], "s": ["shoulders", "triceps"], "t": "Лопатки прижаты к спинке, ручки на уровне середины груди, без полного выпрямления локтей."}, {"id": "c_arnold", "n": "Жим Арнольда сидя с гантелями", "c": "push", "p": ["shoulders"], "s": ["triceps"], "t": "Внизу ладони к себе, по ходу вверх разворачивай кисти наружу."}, {"id": "c_pecdeck", "n": "Пек-дек (бабочка)", "c": "push", "p": ["chest"], "s": ["shoulders"], "t": "Локти чуть согнуты, своди по дуге, пауза в сведении."}, {"id": "c_uprow", "n": "Тяга штанги к подбородку", "c": "push", "p": ["shoulders", "traps"], "s": ["biceps"], "t": "Хват шире плеч, локти ведут движение, тяни до низа груди."}, {"id": "c_ohdb", "n": "Разгибание рук из-за головы с гантелями", "c": "push", "p": ["triceps"], "s": [], "t": "Локти смотрят вперёд и не разъезжаются, глубокая растяжка внизу."}, {"id": "c_preachrev", "n": "Сгибание на скамье Скотта обратным хватом с EZ-грифом", "c": "pull", "p": ["biceps", "forearms"], "s": [], "t": "Хват сверху, запястья ровные, опускай под контролем."}, {"id": "c_preach", "n": "Сгибание на скамье Скотта с EZ-грифом", "c": "pull", "p": ["biceps"], "s": ["forearms"], "t": "Не выпрямляй локоть в замок внизу, без отрыва трицепса от подушки."}, {"id": "c_seatcurl", "n": "Сгибание ног сидя в тренажёре", "c": "legs", "p": ["hamstrings"], "s": ["calves"], "t": "Валик над пятками, таз прижат, пауза в сгибании."}, {"id": "c_rowneutral", "n": "Тяга сидя в тренажёре (нейтральный хват)", "c": "pull", "p": ["lats", "traps"], "s": ["biceps"], "t": "Грудь в упор, тяни локти назад вдоль корпуса, своди лопатки."}, {"id": "c_rowiso", "n": "Горизонтальная тяга в тренажёре с независимыми ручками", "c": "pull", "p": ["lats", "traps"], "s": ["biceps", "shoulders"], "t": "Работай каждой рукой ровно, без рывка корпусом."}, {"id": "c_reardelt", "n": "Обратные разводки на наклонной скамье с гантелями", "c": "pull", "p": ["shoulders"], "s": ["traps"], "t": "Грудью на скамье, разводи локтями в стороны, лопатки не своди."}], "anchor": {"date": "2026-11-30", "day": "back", "block": 6}};
-const defaults=()=>({v:2,settings:{rest:120,days:6,api:'',goals:{kcal:2200,p:160,f:150,c:25}},program:JSON.parse(JSON.stringify(DEF.program)),custom:JSON.parse(JSON.stringify(DEF.custom)),anchor:DEF.anchor,profile:{},weights:{},foods:SEEDF.map((f,i)=>({id:'sf'+i,n:f[0],kcal:f[1],p:f[2],f:f[3],c:f[4],seed:1}))});
+const DEFAULT_API='https://ppl-coach.ju-tsu.workers.dev';
+const defaults=()=>({v:2,settings:{rest:120,days:6,api:DEFAULT_API,goals:{kcal:2200,p:160,f:150,c:25}},program:JSON.parse(JSON.stringify(DEF.program)),custom:JSON.parse(JSON.stringify(DEF.custom)),anchor:DEF.anchor,profile:{},weights:{},foods:SEEDF.map((f,i)=>({id:'sf'+i,n:f[0],kcal:f[1],p:f[2],f:f[3],c:f[4],seed:1}))});
 
 /* ============ хранилище: Telegram CloudStorage (≤4096 символов на ключ) ============ */
 const CS=tgv('6.9')?tg.CloudStorage:null;
 const lsg=k=>{try{return localStorage.getItem('ppl:'+k)}catch(e){return null}},lss=(k,v)=>{try{localStorage.setItem('ppl:'+k,v)}catch(e){}},lsd=k=>{try{localStorage.removeItem('ppl:'+k)}catch(e){}};
+// Ошибки облака — исключения (а не «пусто»): иначе сбой сети при запуске выглядит как «данных нет» и затирает их.
+const cserr=e=>new Error('Облако Telegram: '+e);
 const cs={
-  get:k=>new Promise(r=>CS?CS.getItem(k,(e,v)=>r(e?null:v)):r(lsg(k))),
-  gets:ks=>new Promise(r=>CS?CS.getItems(ks,(e,v)=>r(e||!v?{}:v)):r(Object.fromEntries(ks.map(k=>[k,lsg(k)])))),
-  set:(k,v)=>new Promise(r=>CS?CS.setItem(k,v,e=>r(!e)):r((lss(k,v),true))),
-  keys:()=>new Promise(r=>{if(CS)return CS.getKeys((e,v)=>r(e||!v?[]:v));const o=[];try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith('ppl:'))o.push(k.slice(4))}}catch(e){}r(o)}),
+  get:k=>new Promise((r,j)=>CS?CS.getItem(k,(e,v)=>e?j(cserr(e)):r(v||'')):r(lsg(k)||'')),
+  gets:ks=>new Promise((r,j)=>CS?CS.getItems(ks,(e,v)=>e?j(cserr(e)):r(v||{})):r(Object.fromEntries(ks.map(k=>[k,lsg(k)])))),
+  set:(k,v)=>new Promise((r,j)=>CS?CS.setItem(k,v,e=>e?j(cserr(e)):r(true)):r((lss(k,v),true))),
+  keys:()=>new Promise((r,j)=>{if(CS)return CS.getKeys((e,v)=>e?j(cserr(e)):r(v||[]));const o=[];try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith('ppl:'))o.push(k.slice(4))}}catch(e){}r(o)}),
   del:ks=>new Promise(r=>{if(!ks.length)return r();CS?CS.removeItems(ks,()=>r()):(ks.forEach(lsd),r())})
 };
 const CH=3800;
-async function putBlob(name,obj){
-  const s=JSON.stringify(obj),n=Math.max(1,Math.ceil(s.length/CH)),old=+(await cs.get(name))||0;
-  for(let i=0;i<n;i++)await cs.set(name+'_'+i,s.slice(i*CH,(i+1)*CH));
-  await cs.set(name,String(n));
-  if(old>n)await cs.del(Array.from({length:old-n},(_,i)=>name+'_'+(n+i)));
+// Блоб режется на куски. Ключ name = "версия.число_кусков" (старый формат — просто число), куски name_версия_i (старые — name_i).
+// Новая версия пишется в новые ключи и включается одной записью name — прерванная запись не портит прежние данные.
+const blobKeys=(name,v)=>{v=String(v||'');if(!v)return[];const [g,n]=v.includes('.')?v.split('.'):['',v];return Array.from({length:+n||0},(_,i)=>name+'_'+(g?g+'_':'')+i)};
+let loadFailed=false;const blobQ={};
+function putBlob(name,obj){
+  if(loadFailed)return Promise.reject(new Error('Данные не загрузились — изменения не сохраняются'));
+  const run=async()=>{const s=JSON.stringify(obj),n=Math.max(1,Math.ceil(s.length/CH)),oldv=await cs.get(name),g=Date.now().toString(36);
+    for(let i=0;i<n;i++)await cs.set(name+'_'+g+'_'+i,s.slice(i*CH,(i+1)*CH));
+    await cs.set(name,g+'.'+n);
+    await cs.del(blobKeys(name,oldv))};
+  return blobQ[name]=(blobQ[name]||Promise.resolve()).catch(()=>{}).then(run);
 }
 async function getBlob(name){
-  const n=+(await cs.get(name))||0;if(!n)return null;
-  const ks=Array.from({length:n},(_,i)=>name+'_'+i);let s='';
+  const ks=blobKeys(name,await cs.get(name));if(!ks.length)return null;let s='';
   for(let i=0;i<ks.length;i+=20){const part=ks.slice(i,i+20),o=await cs.gets(part);s+=part.map(k=>o[k]||'').join('')}
-  try{return JSON.parse(s)}catch(e){return null}
+  try{return JSON.parse(s)}catch(e){throw new Error('повреждены данные «'+name+'»')}
 }
-const timers={};
-const later=(k,fn,ms=800)=>{clearTimeout(timers[k]);timers[k]=setTimeout(fn,ms)};
+async function delBlob(name){const v=await cs.get(name);await cs.del([name,...blobKeys(name,v)])}
+const timers={},pending={};
+const later=(k,fn,ms=800)=>{clearTimeout(timers[k]);pending[k]=fn;timers[k]=setTimeout(()=>{delete pending[k];fn()},ms)};
+// Приложение сворачивают/закрывают — сохраняем отложенное сразу.
+const flush=()=>{for(const k of Object.keys(pending)){clearTimeout(timers[k]);const fn=pending[k];delete pending[k];try{fn()}catch(e){}}};
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')flush()});
+window.addEventListener('pagehide',flush);
 const mkey=t=>{const d=new Date(t);return d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')};
-const saveCore=()=>later('core',()=>putBlob('core',state).catch(()=>toast('Не удалось сохранить')));
+const saveCore=(ms=300)=>later('core',()=>putBlob('core',state).catch(e=>toast('Не удалось сохранить: '+e.message)),ms);
 const saveHist=t=>{const k=mkey(t);later('h'+k,()=>putBlob('h'+k,history.filter(h=>mkey(h.start)===k)))};
 const saveFood=dk=>{const k=dk.slice(0,4)+dk.slice(5,7);later('f'+k,()=>{const o={};for(const d in meals)if(d.slice(0,4)+d.slice(5,7)===k&&meals[d].length)o[d]=meals[d];return putBlob('f'+k,o)})};
-const saveDraft=()=>{const v=draft?JSON.stringify(draft):'';v?lss('draft',v):lsd('draft');later('draft',()=>draft?putBlob('draft',draft):cs.del(['draft','draft_0']),1500)};
+const saveDraft=()=>{const v=draft?JSON.stringify(draft):'';v?lss('draft',v):lsd('draft');later('draft',()=>(draft?putBlob('draft',draft):delBlob('draft')).catch(()=>{}),1500)};
 
 let state=null,history=[],meals={},draft=null;
 const addCustom=()=>(state.custom||[]).forEach(c=>EX[c.id]={n:c.n,c:c.c,p:c.p,s:c.s||[],t:c.t||''});
@@ -625,7 +638,7 @@ const VIEWS={program:vProgram,workout:vWorkout,food:vFood,history:vHistory,libra
 const view=()=>{const h=location.hash.slice(1);return VIEWS[h]?h:'program'};
 function render(){
   if(!state)return;
-  const v=view();$('#app').innerHTML=VIEWS[v]();
+  const v=view();$('#app').innerHTML=(loadFailed?'<p class="note" style="color:var(--ink)">Данные из облака Telegram не загрузились, изменения сейчас не сохраняются. Закрой приложение и открой снова.</p>':'')+VIEWS[v]();
   document.querySelectorAll('#nav a').forEach(a=>{a.classList.toggle('on',a.dataset.v===v);if(a.dataset.v==='workout')a.classList.toggle('live',!!draft)});
   if(chartRO){chartRO.disconnect();chartRO=null}
   const s=$('#chs');if(s){chartRO=new ResizeObserver(drawChart);chartRO.observe(s)}
@@ -671,6 +684,7 @@ async function share(text){
 async function copyText(t){try{await navigator.clipboard.writeText(t);toast('Скопировано')}catch(e){openSheet(`<div class="ph2"><h2>Скопируй</h2><button class="icon" data-act="close" aria-label="Закрыть">×</button></div><textarea readonly>${esc(t)}</textarea>`)}}
 const backup=()=>({app:'ppl-tg',v:2,state,history,meals,chat});
 function doImport(o){
+  loadFailed=false;
   if(o&&o.app==='ppl-tg'){state=o.state;history=o.history||[];meals=o.meals||{};chat=Array.isArray(o.chat)?o.chat:chat;if(chat.length)putBlob('chat',chat)}
   else if(o&&Array.isArray(o.program)&&Array.isArray(o.history)){const d=defaults();state={...d,program:o.program,custom:o.custom||[],anchor:o.anchor||d.anchor,settings:{...d.settings,rest:o.settings?.rest||120,days:o.settings?.days||6}};history=o.history}
   else throw 0;
@@ -767,7 +781,7 @@ document.addEventListener('input',e=>{
   else if(t.id==='fq'){$('#flist').innerHTML=prodList(t.value)}
   else if(t.id==='fg')updG();
   else if(t.dataset.goal){const v=parseInt(t.value);if(v>=0){state.settings.goals[t.dataset.goal]=v;saveCore()}}
-  else if(t.id==='apiurl'){state.settings.api=t.value.trim();saveCore()}
+  else if(t.id==='apiurl'){state.settings.api=t.value.trim();lss('api',state.settings.api);saveCore(0)}
 });
 document.addEventListener('change',async e=>{
   const t=e.target;
@@ -785,16 +799,17 @@ window.addEventListener('hashchange',()=>{render();window.scrollTo(0,0)});
   try{
     const keys=await cs.keys();
     state=await getBlob('core');
-    if(!state||!Array.isArray(state.program)){state=defaults();await putBlob('core',state)}
+    if(!state||!Array.isArray(state.program)){if(keys.includes('core'))throw new Error('не прочитались настройки');state=defaults();await putBlob('core',state)}
+    if(!state.settings||!state.settings.api)(state.settings=state.settings||{}).api=lsg('api')||DEFAULT_API;
     const d=defaults();state.settings={...d.settings,...state.settings,goals:{...d.settings.goals,...(state.settings||{}).goals}};state.foods=state.foods||d.foods;state.custom=state.custom||[];state.profile=state.profile||{};state.weights=state.weights||{};
     addCustom();
-    if(keys.includes('chat')){const c=await getBlob('chat');if(Array.isArray(c))chat=c}
-    for(const k of keys.filter(k=>/^h\d{6}$/.test(k))){const a=await getBlob(k);if(Array.isArray(a))history.push(...a)}
+    if(keys.includes('chat'))try{const c=await getBlob('chat');if(Array.isArray(c))chat=c}catch(e){}
+    for(const k of keys.filter(k=>/^h\d{6}$/.test(k))){try{const a=await getBlob(k);if(Array.isArray(a))history.push(...a)}catch(e){toast('Не прочитались тренировки за '+k.slice(5)+'.'+k.slice(1,5))}}
     history.sort((a,b)=>b.start-a.start);
-    for(const k of keys.filter(k=>/^f\d{6}$/.test(k))){const o=await getBlob(k);if(o)Object.assign(meals,o)}
+    for(const k of keys.filter(k=>/^f\d{6}$/.test(k))){try{const o=await getBlob(k);if(o)Object.assign(meals,o)}catch(e){}}
     try{draft=JSON.parse(lsg('draft'))}catch(e){}
-    if(!draft&&keys.includes('draft'))draft=await getBlob('draft');
-  }catch(e){state=state||defaults();toast('Ошибка загрузки: '+e.message)}
+    if(!draft&&keys.includes('draft'))try{draft=await getBlob('draft')}catch(e){}
+  }catch(e){loadFailed=true;if(!state||!Array.isArray(state.program))state=defaults();toast('Ошибка загрузки: '+e.message)}
   render();
 })();
 }
