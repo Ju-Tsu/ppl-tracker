@@ -7,11 +7,11 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 
 // Облако Telegram: общее между «запусками»; можно заставить падать чтение или обрывать запись.
 function cloud(){
-  const db={};const c={db,failGet:false,setsLeft:Infinity};
+  const db={};const c={db,failGet:false,setsLeft:Infinity,maxBytes:Infinity};
   c.api={
     getItem:(k,cb)=>setTimeout(()=>c.failGet?cb('NETWORK'):cb(null,db[k]||''),1),
     getItems:(ks,cb)=>setTimeout(()=>c.failGet?cb('NETWORK'):cb(null,Object.fromEntries(ks.map(k=>[k,db[k]||'']))),1),
-    setItem:(k,v,cb)=>setTimeout(()=>{if(c.setsLeft--<=0)return;db[k]=v;cb&&cb(null,true)},1),
+    setItem:(k,v,cb)=>setTimeout(()=>{if(c.setsLeft--<=0)return;if(Buffer.byteLength(v)>c.maxBytes)return cb&&cb('VALUE_TOO_LONG');db[k]=v;cb&&cb(null,true)},1),
     getKeys:cb=>setTimeout(()=>c.failGet?cb('NETWORK'):cb(null,Object.keys(db)),1),
     removeItems:(ks,cb)=>setTimeout(()=>{ks.forEach(k=>delete db[k]);cb&&cb(null,true)},1),
   };
@@ -62,5 +62,29 @@ const input=(w,sel,v)=>{const e=w.document.querySelector(sel);e.value=v;e.dispat
   assert.strictEqual(w.document.querySelector('#apiurl').value,'https://legacy.dev');
   input(w,'#apiurl','https://new.dev');await sleep(300);
   assert.ok(c2.db.core.includes('.')&&!('core_0' in c2.db)&&!('core_1' in c2.db),'старые куски удалены');
+  // 6) Облако считает лимит в байтах (4096): кириллица в настройках сохраняется и читается
+  const c3=cloud();c3.maxBytes=4096;w=boot(c3);await sleep(200);
+  w.eval("state.profile={goal:'Ж'.repeat(9000)};saveCore(0)");await sleep(400);
+  w=boot(c3,'agent');await sleep(300);
+  assert.strictEqual(w.eval('state.profile.goal.length'),9000,'длинная кириллица пережила перезапуск');
+
+  // 7) Указатель core ведёт на неполную версию, но прежняя целая осталась — восстанавливаем её
+  const c4=cloud();const good=JSON.stringify({v:2,settings:{rest:90,days:6,api:'https://saved.dev',goals:{kcal:2000,p:150,f:140,c:20}},program:[{id:'a',name:'A',items:[]}],custom:[],anchor:null,foods:[]});
+  c4.db.core_0=good.slice(0,40);c4.db.core_1=good.slice(40);c4.db.core='zzzzzzzz.3';c4.db.core_zzzzzzzz_0='{"broken';
+  c4.db.h202611='1';c4.db.h202611_0='[{"id":"h1","day":"a","name":"A","start":'+Date.UTC(2026,10,20)+',"end":'+Date.UTC(2026,10,20,1)+',"ex":[]}]';
+  w=boot(c4);await sleep(300);
+  assert.strictEqual(w.document.querySelector('#apiurl').value,'https://saved.dev','восстановлена прежняя версия');
+  assert.ok(!w.document.querySelector('[data-act=corereset]'));
+
+  // 8) Целой версии нет — баннер, «чистые настройки», тренировки на месте
+  const c5=cloud();c5.db.core='2';c5.db.core_0='{"v":2,"progr';
+  c5.db.h202611=c4.db.h202611;c5.db.h202611_0=c4.db.h202611_0;
+  w=boot(c5,'history');await sleep(300);
+  assert.ok(w.document.querySelector('[data-act=corereset]'),'есть кнопка сброса');
+  assert.strictEqual(w.eval('history.length'),1,'тренировки загрузились');
+  w.document.querySelector('[data-act=corereset]').click();await sleep(30);w.document.querySelector('[data-act=askok]').click();await sleep(300);
+  w=boot(c5,'history');await sleep(300);
+  assert.ok(!w.document.querySelector('[data-act=corereset]'),'после сброса всё читается');
+  assert.strictEqual(w.eval('history.length'),1);
   console.log('storage tests: OK');process.exit(0);
 })().catch(e=>{console.error('FAIL',e);process.exit(1)});

@@ -270,7 +270,8 @@ const cs={
   keys:()=>new Promise((r,j)=>{if(CS)return CS.getKeys((e,v)=>e?j(cserr(e)):r(v||[]));const o=[];try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith('ppl:'))o.push(k.slice(4))}}catch(e){}r(o)}),
   del:ks=>new Promise(r=>{if(!ks.length)return r();CS?CS.removeItems(ks,()=>r()):(ks.forEach(lsd),r())})
 };
-const CH=3800;
+// Кусок ≤1000 символов: ≤3000 байт в UTF-8 даже для кириллицы — проходит лимит облака, считай его хоть в символах, хоть в байтах.
+const CH=1000;
 // Блоб режется на куски. Ключ name = "версия.число_кусков" (старый формат — просто число), куски name_версия_i (старые — name_i).
 // Новая версия пишется в новые ключи и включается одной записью name — прерванная запись не портит прежние данные.
 const blobKeys=(name,v)=>{v=String(v||'');if(!v)return[];const [g,n]=v.includes('.')?v.split('.'):['',v];return Array.from({length:+n||0},(_,i)=>name+'_'+(g?g+'_':'')+i)};
@@ -286,8 +287,20 @@ function putBlob(name,obj){
 async function getBlob(name){
   const ks=blobKeys(name,await cs.get(name));if(!ks.length)return null;let s='';
   for(let i=0;i<ks.length;i+=20){const part=ks.slice(i,i+20),o=await cs.gets(part);s+=part.map(k=>o[k]||'').join('')}
-  try{return JSON.parse(s)}catch(e){throw new Error('повреждены данные «'+name+'»')}
+  try{return JSON.parse(s)}catch(e){const er=new Error('повреждены данные «'+name+'»');er.corrupt=true;throw er}
 }
+// Поиск целой прежней версии блоба среди оставшихся кусков (новые версии — первыми, старый формат — последним).
+async function salvageBlob(name,keys,ok){
+  const re=new RegExp('^'+name+'_(?:([0-9a-z]+)_)?(\\d+)$'),g={};
+  keys.forEach(k=>{const m=k.match(re);if(m)(g[m[1]||'']=g[m[1]||'']||[]).push(+m[2])});
+  const ids=Object.keys(g).sort((a,b)=>b.length-a.length||(b>a?1:b<a?-1:0));
+  for(const id of ids){const n=Math.max(...g[id])+1;if(new Set(g[id]).size!==n)continue;
+    const ks=Array.from({length:n},(_,i)=>name+'_'+(id?id+'_':'')+i);let s='';
+    for(let i=0;i<ks.length;i+=20){const part=ks.slice(i,i+20),o=await cs.gets(part);s+=part.map(k=>o[k]||'').join('')}
+    try{const v=JSON.parse(s);if(ok(v))return v}catch(e){}}
+  return null;
+}
+let coreBroken=false;
 async function delBlob(name){const v=await cs.get(name);await cs.del([name,...blobKeys(name,v)])}
 const timers={},pending={};
 const later=(k,fn,ms=800)=>{clearTimeout(timers[k]);pending[k]=fn;timers[k]=setTimeout(()=>{delete pending[k];fn()},ms)};
@@ -671,7 +684,7 @@ const VIEWS={welcome:vWelcome,program:vProgram,workout:vWorkout,food:vFood,histo
 const view=()=>{const h=location.hash.slice(1);return VIEWS[h]?h:'program'};
 function render(){
   if(!state)return;
-  const v=view();document.body.classList.toggle('welcome',v==='welcome');$('#app').innerHTML=(loadFailed?'<p class="note" style="color:var(--ink)">Данные из облака Telegram не загрузились, изменения сейчас не сохраняются. Закрой приложение и открой снова.</p>':'')+VIEWS[v]();
+  const v=view();document.body.classList.toggle('welcome',v==='welcome');$('#app').innerHTML=(coreBroken?'<div class="note" style="color:var(--ink)"><b>Настройки повреждены</b> (программа, цели питания, профиль). Тренировки, питание и чат целы. Можно начать с чистых настроек или импортировать бэкап.<div class="srow" style="margin-top:8px"><button class="go" style="width:auto;min-height:40px;font-size:15px" data-act="corereset">Начать с чистых настроек</button><button class="ghost sm" data-act="importopen">Импорт бэкапа</button></div></div>':loadFailed?'<p class="note" style="color:var(--ink)">Данные из облака Telegram не загрузились, изменения сейчас не сохраняются. Закрой приложение и открой снова.</p>':'')+VIEWS[v]();
   document.querySelectorAll('#nav a').forEach(a=>{a.classList.toggle('on',a.dataset.v===v);if(a.dataset.v==='workout')a.classList.toggle('live',!!draft)});
   if(chartRO){chartRO.disconnect();chartRO=null}
   const s=$('#chs');if(s){chartRO=new ResizeObserver(drawChart);chartRO.observe(s)}
@@ -717,7 +730,7 @@ async function share(text){
 async function copyText(t){try{await navigator.clipboard.writeText(t);toast('Скопировано')}catch(e){openSheet(`<div class="ph2"><h2>Скопируй</h2><button class="icon" data-act="close" aria-label="Закрыть">×</button></div><textarea readonly>${esc(t)}</textarea>`)}}
 const backup=()=>({app:'ppl-tg',v:2,state,history,meals,chat});
 function doImport(o){
-  loadFailed=false;
+  loadFailed=false;coreBroken=false;
   if(o&&o.app==='ppl-tg'){state=o.state;history=o.history||[];meals=o.meals||{};chat=Array.isArray(o.chat)?o.chat:chat;if(chat.length)putBlob('chat',chat)}
   else if(o&&Array.isArray(o.program)&&Array.isArray(o.history)){const d=defaults();state={...d,program:o.program,custom:o.custom||[],anchor:o.anchor||d.anchor,settings:{...d.settings,rest:o.settings?.rest||120,days:o.settings?.days||6}};history=o.history}
   else throw 0;
@@ -799,6 +812,7 @@ document.addEventListener('click',async e=>{
     try{if(a==='aok'){applyAct(x);hap('n','success');toast('Применено')}else if(a==='ano')x.st='no';else{undoAct(x);toast('Вернул как было')}}catch(er){toast(er.message)}
     saveChat();render();break}
   case 'wlog':logWeightUI();break;
+  case 'corereset':{if(await ask('Записать чистые настройки вместо повреждённых? Тренировки, питание и чат останутся.','Записать')){coreBroken=false;loadFailed=false;state.welcomed=1;await putBlob('core',state).then(()=>toast('Готово')).catch(er=>toast(er.message));render()}break}
   case 'welgo':case 'welimport':case 'welcoach':{state.welcomed=1;saveCore(0);location.hash=a==='welgo'?'program':a==='welcoach'?'agent':'settings';
     if(a==='welimport')setTimeout(()=>{const x=$('[data-act=importopen]');x&&x.click()},50);break}
   case 'apitest':{try{await api('/ping',{});toast('Связь есть')}catch(er){toast(er.message)}break}
@@ -837,8 +851,13 @@ window.addEventListener('hashchange',()=>{render();window.scrollTo(0,0)});
 (async()=>{
   try{
     const keys=await cs.keys();
-    state=await getBlob('core');
-    if(!state||!Array.isArray(state.program)){if(keys.includes('core'))throw new Error('не прочитались настройки');state=defaults();await putBlob('core',state)}
+    try{state=await getBlob('core')}catch(e){
+      if(!e.corrupt)throw e;
+      state=await salvageBlob('core',keys,v=>v&&Array.isArray(v.program));
+      if(state){await putBlob('core',state);toast('Настройки восстановлены из предыдущей сохранённой версии')}
+      else{coreBroken=true;loadFailed=true;state=defaults()}
+    }
+    if(!coreBroken&&(!state||!Array.isArray(state.program))){if(keys.includes('core'))throw new Error('не прочитались настройки');state=defaults();await putBlob('core',state)}
     if(!state.settings||!state.settings.api)(state.settings=state.settings||{}).api=lsg('api')||DEFAULT_API;
     const d=defaults();state.settings={...d.settings,...state.settings,goals:{...d.settings.goals,...(state.settings||{}).goals}};state.foods=state.foods||d.foods;state.custom=state.custom||[];state.profile=state.profile||{};state.weights=state.weights||{};
     addCustom();
