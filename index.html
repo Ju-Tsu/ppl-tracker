@@ -38,6 +38,7 @@ h3{font-size:18px;line-height:1.25;margin:0;font-weight:700}
 .mus{margin:0;color:var(--mute);font-size:14px}
 .go{background:var(--green);color:var(--on);font-weight:700;border-radius:18px;min-height:52px;padding:10px 18px;display:flex;align-items:center;justify-content:center;gap:10px;font-size:17px;width:100%}
 .go:active{background:var(--green2)}
+.go.alt{background:var(--card2);color:var(--ink)}.go.alt svg{color:var(--green)}.go.alt:active{background:var(--line)}
 .go:disabled{opacity:.5}
 .ghost{background:var(--card2);border-radius:14px;min-height:44px;padding:8px 16px;font-weight:600;width:100%;display:inline-flex;align-items:center;justify-content:center;gap:8px}
 .ghost.sm{width:auto;min-height:40px;font-size:14px}
@@ -154,7 +155,7 @@ details.hs .srow{padding:0 16px 14px}
 .g4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .g4 .fl input{text-align:center;padding:8px 4px}
 .chkl{display:flex;align-items:center;gap:10px;font-size:15px;margin:4px 0 14px}
-.chkl input{width:22px;height:22px}
+.chkl input{width:22px;height:22px;accent-color:var(--green)}
 .er{display:grid;grid-template-columns:minmax(0,1fr) 54px 68px 36px 36px;gap:6px;align-items:end;padding:10px 0;border-top:1px solid var(--line)}
 .er .en{display:grid;align-self:center}
 .er label{display:grid;font-size:12px;color:var(--mute);gap:2px}
@@ -542,7 +543,7 @@ function vProgram(){
   (draft?`<a class="resume" href="#workout"><span>Продолжить: ${esc(draft.name)}</span><span>${ICON.play}</span></a>`:'')+
   state.program.map((d,i)=>{const sets=d.items.reduce((a,x)=>a+(+x.sets||0),0),v=load(d.items.map(x=>[x.ex,+x.sets||0]));
   return `<article class="day"><div class="dh"><div><h2>${esc(d.name)}</h2><p class="meta"><span>${ICON.db} ${d.items.length} ${plural(d.items.length,'упражнение','упражнения','упражнений')} · ${sets} ${plural(sets,'подход','подхода','подходов')}</span><span>${ICON.clock} ~${fmtMin(est(d.items))}</span></p></div><span class="tag">День ${i+1}</span></div>
-  <div class="db"><div class="map">${bodySVG(v)}</div><div class="dact"><p class="mus">${esc(topM(v))}</p><button class="go" data-act="start" data-d="${i}"${i===ni&&!draft?'':' style="background:var(--card2)"'}>${ICON.play} Начать</button><button class="ghost" data-act="edit" data-d="${i}">Изменить</button></div></div></article>`}).join('')+
+  <div class="db"><div class="map">${bodySVG(v)}</div><div class="dact"><p class="mus">${esc(topM(v))}</p><button class="go${i===ni&&!draft?'':' alt'}" data-act="start" data-d="${i}">${ICON.play} Начать</button><button class="ghost" data-act="edit" data-d="${i}">Изменить</button></div></div></article>`}).join('')+
   `<button class="add" data-act="addday">+ Добавить день</button>`;
 }
 function vWorkout(){
