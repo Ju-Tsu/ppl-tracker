@@ -215,6 +215,7 @@ body.welcome .nav,body.welcome .top{display:none}
 <div class="toast" id="toast" hidden></div>
 <script>
 {
+const SELF=document.currentScript?document.currentScript.textContent:'',LAUNCH=location.hash;
 /* ============ базовое ============ */
 const tg=window.Telegram&&window.Telegram.WebApp&&window.Telegram.WebApp.initData?window.Telegram.WebApp:null;
 const tgv=v=>!!(tg&&tg.isVersionAtLeast&&tg.isVersionAtLeast(v));
@@ -869,6 +870,15 @@ window.addEventListener('hashchange',()=>{render();window.scrollTo(0,0)});
   }catch(e){loadFailed=true;if(!state||!Array.isArray(state.program))state=defaults();toast('Ошибка загрузки: '+e.message)}
   render();
 })();
+// Telegram держит страницу в кэше: сравниваем себя со свежей версией с сервера и один раз перезагружаемся.
+(async()=>{try{
+  if(!tg||typeof fetch!=='function'||location.protocol!=='https:'||!SELF||!/tgWebAppData=/.test(LAUNCH))return;
+  try{if(Date.now()-(+sessionStorage.getItem('ppl:upd')||0)<120000)return}catch(e){return}
+  const r=await fetch(location.pathname+'?nc='+Date.now(),{cache:'no-store'});if(!r.ok)return;
+  const t=await r.text();if(!t.includes('<script>')||t.includes(SELF))return;
+  sessionStorage.setItem('ppl:upd',String(Date.now()));flush();
+  setTimeout(()=>location.replace(location.pathname+'?v='+Date.now()+LAUNCH),400);
+}catch(e){}})();
 }
 </script>
 </body>
