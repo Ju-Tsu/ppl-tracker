@@ -53,14 +53,14 @@ export default {
         const system = [{ type: 'text', text: AGENT_SYSTEM, cache_control: { type: 'ephemeral' } }];
         if (review) system.push({ type: 'text', text: REVIEW_SYSTEM });
         system.push({ type: 'text', text: 'Текущие данные атлета из трекера:\n' + context });
-        const d = await claudeCall(env, {
+        const base = { system, tools: AGENT_TOOLS, tool_choice: { type: 'auto' }, messages };
+        let d;
+        if (review) {
           // Недельный разбор — с адаптивным мышлением: модель сама решает, сколько думать.
-          ...(review ? { max_tokens: 32000, thinking: { type: 'adaptive' } } : { max_tokens: 16000 }),
-          system,
-          tools: AGENT_TOOLS,
-          tool_choice: { type: 'auto' },
-          messages,
-        });
+          // Если модель/аккаунт не принимает параметр thinking (400) — повторяем без него.
+          try { d = await claudeCall(env, { ...base, max_tokens: 32000, thinking: { type: 'adaptive' } }); }
+          catch (e) { if (e.status !== 400) throw e; d = await claudeCall(env, { ...base, max_tokens: 16000 }); }
+        } else d = await claudeCall(env, { ...base, max_tokens: 16000 });
         if (d.stop_reason === 'refusal') return json({ text: 'Не могу помочь с этим запросом. Переформулируй, пожалуйста.', actions: [] });
         const blocks = d.content || [];
         let text = blocks.filter(b => b.type === 'text').map(b => b.text).join('').trim();
@@ -152,7 +152,7 @@ async function claudeCall(env, params) {
     body: JSON.stringify({ model: env.MODEL || 'claude-sonnet-5-5', fallbacks: 'default', ...params }),
   });
   const d = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error('Anthropic: ' + (d.error && d.error.message || r.status));
+  if (!r.ok) { const e = new Error('Anthropic: ' + (d.error && d.error.message || r.status)); e.status = r.status; throw e; }
   return d;
 }
 

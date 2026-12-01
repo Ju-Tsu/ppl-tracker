@@ -60,5 +60,9 @@ const opt=await worker.fetch(new Request('https://w.dev/coach',{method:'OPTIONS'
   assert.ok(seen.b.max_tokens > 16000 && seen.b.system[1].text.includes('ЕЖЕНЕДЕЛЬНОГО РАЗБОРА') && seen.b.system[2].text.endsWith('DATA'));
   await call('/agent', { initData: me, context: 'DATA', messages: [{ role: 'user', content: 'привет' }] });
   assert.ok(!seen.b.thinking && seen.b.system.length === 2, 'обычный чат без разбора');
+  let n = 0;
+  globalThis.fetch = async (url, o) => { n++; seen = { b: JSON.parse(o.body) }; return seen.b.thinking ? new Response(JSON.stringify({ error: { message: 'thinking not supported' } }), { status: 400 }) : new Response(JSON.stringify({ stop_reason: 'end_turn', content: [{ type: 'text', text: 'Итоги' }] }), { status: 200 }) };
+  const [sr, rr] = await call('/agent', { initData: me, mode: 'review', context: 'DATA', messages: [{ role: 'user', content: 'разбор' }] });
+  assert.ok(sr === 200 && rr.text === 'Итоги' && n === 2, 'повтор без thinking после 400');
   console.log('agent endpoint: OK');
 }
