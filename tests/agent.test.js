@@ -85,10 +85,43 @@ const click=(d,s)=>{const e=typeof s==='string'?d.querySelector(s):s;if(!e)throw
   // 5) чат и профиль переживают перезагрузку
   await sleep(1200);
   const ls={};Object.keys(w.localStorage).filter(k=>k.startsWith('ppl:')).forEach(k=>ls[k]=w.localStorage.getItem(k));
-  ({w,d}=boot(ls));await sleep(300);
+  ({w,d,sent,setReply}=boot(ls));await sleep(300);
   assert.strictEqual(d.querySelectorAll('.msg').length,8);
   assert.strictEqual(w.eval('state.profile.diet'),'строгое кето');
   assert.ok(w.eval('coachCtx("")').includes('Питание: строгое кето'),'быстрый тренер видит питание из профиля');
+  // 6) Еда: время обязательно, запись можно поправить; в контексте тренера — время приёма
+  w.location.hash='food';await sleep(50);
+  click(d,'[data-act=fday][data-n="-1"]');await sleep(20);
+  click(d,'[data-act=fman]');await sleep(20);
+  assert.strictEqual(d.querySelector('#etm').value,'','за прошлый день время не подставляется');
+  d.querySelector('#en').value='Омлет';d.querySelector('#ek').value='450';d.querySelector('#ep').value='30';
+  click(d,'[data-act=fsave]');await sleep(20);
+  assert.ok(!d.querySelector('#sheet').hidden,'без времени не сохраняется');
+  d.querySelector('#etm').value='08:30';click(d,'[data-act=fsave]');await sleep(20);
+  click(d,'[data-act=fman]');await sleep(20);d.querySelector('#etm').value='07:15';d.querySelector('#en').value='Кофе';d.querySelector('#ek').value='20';click(d,'[data-act=fsave]');await sleep(20);
+  assert.deepStrictEqual([...d.querySelectorAll('.ftm')].map(e=>e.textContent),['07:15','08:30'],'отсортировано по времени');
+  click(d,d.querySelectorAll('.ftm')[1]);await sleep(20);d.querySelector('#etm').value='09:00';click(d,'[data-act=fsave]');await sleep(20);
+  assert.deepStrictEqual([...d.querySelectorAll('.ftm')].map(e=>e.textContent),['07:15','09:00'],'время поправлено');
+  assert.ok(w.eval('deepCtx()').includes('09:00 Омлет 450/Б30'));
+  // 7) Недельный разбор: запрос в режиме review, программа с весами применяется сама, есть откат
+  w.eval("history.unshift({id:'h1',day:state.program[0].id,name:'X',start:Date.now()-864e5,end:Date.now()-864e5+36e5,ex:[{ex:'bench',sets:[{w:60,r:8},{w:60,r:8}]}]})");
+  assert.strictEqual(w.eval('reviewDue()'),true);
+  setReply(b=>{assert.strictEqual(b.mode,'review');assert.ok(b.context.includes('Прогресс по упражнениям программы')&&/- c_chestpress \([^)]*\): план 5×6–10/.test(b.context));
+    return {text:'Итоги недели: жим 60×8 во всех подходах.',actions:[{id:'r1',name:'set_program',input:{reason:'прогрессия',days:[{name:'Верх A',items:[{ex:'bench',sets:4,reps:'6–8',weight_kg:62.5,note:'RIR 1–2'},{ex:'row',sets:4,reps:'8–10'}]}]}}]}});
+  w.location.hash='program';await sleep(20);
+  w.eval('maybeReview()');await sleep(150);
+  assert.strictEqual(w.eval('state.program[0].items[0].w'),62.5,'вес применён автоматически');
+  assert.strictEqual(w.eval('state.review.last'),w.eval('dkey(Date.now())'));
+  assert.strictEqual(w.eval('reviewDue()'),false,'следующий разбор через неделю');
+  assert.ok(d.querySelector('#nav a[data-v=agent]').classList.contains('live'),'точка на вкладке тренера');
+  w.eval('startDay(0)');w.location.hash='workout';await sleep(30);
+  assert.ok(d.querySelector('.exc .mut').textContent.includes('цель 62.5 кг × 6–8 · RIR 1–2'));
+  assert.strictEqual(d.querySelector('.exc input[data-f=w]').placeholder,'60','прошлый вес в подсказке');
+  w.eval('draft=null');w.location.hash='agent';await sleep(30);
+  assert.ok(!d.querySelector('#nav a[data-v=agent]').classList.contains('live'));
+  const card=[...d.querySelectorAll('.act')].pop();assert.ok(card.textContent.includes('Применено автоматически'));
+  click(d,[...d.querySelectorAll('[data-act=aundo]')].pop());await sleep(20);
+  assert.strictEqual(w.eval('state.program[0].items[0].w'),undefined,'откат');
   console.log('agent tests: OK');
   process.exit(0);
 })().catch(e=>{console.error('FAIL',e);process.exit(1)});

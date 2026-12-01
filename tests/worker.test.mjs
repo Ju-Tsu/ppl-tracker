@@ -53,5 +53,12 @@ const opt=await worker.fetch(new Request('https://w.dev/coach',{method:'OPTIONS'
   assert.deepStrictEqual(rf.actions, []);
   const [s400] = await call('/agent', { initData: me, messages: [{ role: 'assistant', content: 'x' }] });
   assert.strictEqual(s400, 400);
+  // режим недельного разбора: адаптивное мышление, отдельные инструкции, данные последним блоком
+  globalThis.fetch = async (url, o) => { seen = { b: JSON.parse(o.body) }; return new Response(JSON.stringify({ stop_reason: 'end_turn', content: [{ type: 'text', text: 'Итоги' }] }), { status: 200 }) };
+  await call('/agent', { initData: me, mode: 'review', context: 'DATA', messages: [{ role: 'user', content: 'разбор' }] });
+  assert.deepStrictEqual(seen.b.thinking, { type: 'adaptive' });
+  assert.ok(seen.b.max_tokens > 16000 && seen.b.system[1].text.includes('ЕЖЕНЕДЕЛЬНОГО РАЗБОРА') && seen.b.system[2].text.endsWith('DATA'));
+  await call('/agent', { initData: me, context: 'DATA', messages: [{ role: 'user', content: 'привет' }] });
+  assert.ok(!seen.b.thinking && seen.b.system.length === 2, 'обычный чат без разбора');
   console.log('agent endpoint: OK');
 }
