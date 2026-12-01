@@ -11,7 +11,7 @@
 
 ## Структура
 - `index.html` — всё приложение одним файлом (vanilla JS, без сборки). Хостинг — GitHub Pages.
-- `worker/worker.js` — Cloudflare Worker: `/ping`, `/coach`, `/agent` (ИИ-тренер с инструментами), `/food` (фото или текст → КБЖУ JSON), `/send` (бот шлёт текст/файл в чат). Проверяет подпись Telegram `initData` (HMAC-SHA256, ключ `WebAppData`) и `ALLOWED_USERS`. Модель — `env.MODEL || 'claude-sonnet-5-5'`.
+- `worker/worker.js` — Cloudflare Worker: `/ping`, `/coach`, `/agent` (ИИ-тренер с инструментами), `/sync`, `/review/pull|ack`, cron `scheduled`, `/food` (фото или текст → КБЖУ JSON), `/send` (бот шлёт текст/файл в чат). Проверяет подпись Telegram `initData` (HMAC-SHA256, ключ `WebAppData`) и `ALLOWED_USERS`. Модель — `env.MODEL || 'claude-sonnet-5-5'`.
 - `tests/app.test.js` — прогон приложения в jsdom. `tests/worker.test.mjs` — воркер с подменённым fetch. Запуск: `npm i && npm test`.
 - `tests/fixture-v1.json` — синтетический бэкап формата Claude-трекера (реальные данные в репо НЕ класть).
 
@@ -20,6 +20,7 @@
 - Ключи: `core` (settings, program, custom, anchor, foods, profile, weights), `hYYYYMM` (тренировки за месяц), `fYYYYMM` (питание за месяц, `{ 'YYYY-MM-DD': [entries] }`), `draft` (идущая тренировка), `chat` (переписка с ИИ-тренером).
 - `state.settings = {rest, days, api, goals:{kcal,p,f,c}, autoAdj}`; день программы: `{id,name,items:[{ex,sets,reps,w?,note?}]}` (`w` — целевой рабочий вес от тренера); тренировка в истории: `{id, day, name, start, end, ex:[{ex, sets:[{w,r}]}]}`; запись еды: `{id,t,tm,n,g,kcal,p,f,c}` (`tm` — время приёма «ЧЧ:ММ», обязательное при вводе; у старых записей берётся из `t`; c = чистые углеводы).
 - Недельный разбор: `state.review = {last, log:[{d,t}], unseen, tried}`. Раз в 7 дней (есть цель и тренировка за 8 дней) `maybeReview` шлёт `/agent` с `mode:'review'`; `set_program`/`set_nutrition_goals` из разбора применяются сами (если `autoAdj` не выключен), с откатом. Воркер в этом режиме добавляет `REVIEW_SYSTEM` и адаптивное мышление; контекст — `deepCtx()`.
+- Фоновый разбор (без открытия приложения): после сохранений (`later` для core/h/f) `syncSoon` шлёт `/sync` — снимок `agentCtx()` + последние сообщения в KV воркера (`DATA`, ключ `u:<id>`). Cron `0 4 * * 1` (пн 07:00 МСК) → `weeklyReviews`: разбор, результат в `r:<id>`, итоги — сообщением от бота с кнопкой «Открыть трекер». Облако Telegram сервер писать не может, поэтому изменения применяет приложение при открытии: `pullReview` → `takeReply` → `/review/ack`. Пока серверный разбор работает (`state.review.srv`), локальный — запасной, через 9 дней.
 - Импорт принимает и бэкап Claude-трекера (`{program, history, custom, anchor, settings}`), и свой (`{app:'ppl-tg', state, history, meals}`).
 
 ## Стиль

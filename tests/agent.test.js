@@ -5,11 +5,14 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 
 // Снимаем обёртку { … } вокруг скрипта, чтобы тест видел state/EX через window.eval.
 const page=html.replace(/<script>\n\{([\s\S]*)\}\n<\/script>/,(m,b)=>'<script>'+b+'</script>');
-function boot(ls={}){
+function boot(ls={},cloud){
   const sent=[];let reply=null;
   const dom=new JSDOM(page,{runScripts:'dangerously',pretendToBeVisual:true,url:'https://x.test/#agent',beforeParse(w){
     w.ResizeObserver=class{observe(){}disconnect(){}};w.scrollTo=()=>{};
     Object.entries(ls).forEach(([k,v])=>w.localStorage.setItem(k,v));
+    if(cloud)w.Telegram={WebApp:{initData:'x',initDataUnsafe:{},isVersionAtLeast:()=>true,ready(){},expand(){},setHeaderColor(){},setBackgroundColor(){},setBottomBarColor(){},disableVerticalSwipes(){},
+      HapticFeedback:{impactOccurred(){},notificationOccurred(){},selectionChanged(){}},BackButton:{show(){},hide(){},onClick(){},offClick(){}},
+      CloudStorage:{getItem:(k,cb)=>cb(null,cloud[k]||''),getItems:(ks,cb)=>cb(null,Object.fromEntries(ks.map(k=>[k,cloud[k]||'']))),setItem:(k,v,cb)=>{cloud[k]=v;cb&&cb(null,true)},getKeys:cb=>cb(null,Object.keys(cloud)),removeItems:(ks,cb)=>{ks.forEach(k=>delete cloud[k]);cb&&cb(null,true)}}}};
     w.Response=globalThis.Response;
     w.fetch=async(url,o)=>{const b=JSON.parse(o.body);sent.push({url,b});const r=reply(b);return new Response(JSON.stringify(r),{status:200,headers:{'content-type':'application/json'}})};
   }});
@@ -122,6 +125,21 @@ const click=(d,s)=>{const e=typeof s==='string'?d.querySelector(s):s;if(!e)throw
   const card=[...d.querySelectorAll('.act')].pop();assert.ok(card.textContent.includes('Применено автоматически'));
   click(d,[...d.querySelectorAll('[data-act=aundo]')].pop());await sleep(20);
   assert.strictEqual(w.eval('state.program[0].items[0].w'),undefined,'откат');
+  // 8) Фоновый разбор с сервера: снимок уходит после изменений, готовый разбор применяется при открытии
+  ({w,d,sent,setReply}=boot({},{}));await sleep(300);
+  w.eval("state.settings.api='https://w.test';state.profile={goal:'сила'};state.welcomed=1");
+  const calls=[];
+  w.fetch=async(url,o)=>{const b=JSON.parse(o.body);calls.push({url,b});
+    if(url.endsWith('/review/pull'))return new Response(JSON.stringify({review:{id:'srv1',ts:Date.now(),date:'2026-12-07',text:'Итоги: всё по плану.',actions:[{id:'q1',name:'set_nutrition_goals',input:{kcal:2300,protein_g:190,fat_g:160,carbs_net_g:25,reason:'тренд'}}]}}),{status:200});
+    return new Response(JSON.stringify({ok:true}),{status:200})};
+  w.eval('syncSoon();flush()');await sleep(50);
+  const sy=calls.find(c=>c.url.endsWith('/sync'));assert.ok(sy&&sy.b.context.includes('Прогресс по упражнениям')&&sy.b.tz!==undefined,'снимок отправлен');
+  await w.eval('pullReview()');await sleep(50);
+  assert.strictEqual(w.eval('state.settings.goals.kcal'),2300,'питание из фонового разбора применено');
+  assert.strictEqual(w.eval('state.review.last'),'2026-12-07');
+  assert.ok(calls.some(c=>c.url.endsWith('/review/ack')&&c.b.id==='srv1'),'подтверждено');
+  await w.eval('pullReview()');await sleep(50);
+  assert.strictEqual(w.eval('chat.filter(m=>m.review).length'),1,'тот же разбор второй раз не добавляется');
   console.log('agent tests: OK');
   process.exit(0);
 })().catch(e=>{console.error('FAIL',e);process.exit(1)});

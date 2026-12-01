@@ -7,6 +7,10 @@
 //             только после подтверждения пользователя
 //   /food   — {image, media_type} | {text} → КБЖУ в JSON
 //   /send   — {text?, file?:{name,content}} → бот присылает сообщение/файл в твой чат
+//   /sync   — {context, messages, lastReview, enabled} → снимок данных в KV для фонового разбора
+//   /review/pull, /review/ack — забрать и подтвердить готовый фоновый разбор
+// Cron (wrangler.toml [triggers]) раз в неделю: weeklyReviews → разбор + сообщение от бота.
+// KV-привязка DATA, переменная APP_URL — адрес мини-аппа для кнопки в сообщении.
 // Переменные окружения:
 //   BOT_TOKEN (secret)          — токен бота от @BotFather
 //   ANTHROPIC_API_KEY (secret)  — ключ Anthropic API
@@ -48,28 +52,29 @@ export default {
       if (path === '/agent') {
         const messages = cleanMessages(body.messages);
         if (!messages.length) return json({ error: 'Пустой запрос' }, 400);
-        const context = String(body.context || '').slice(0, 80000);
-        const review = body.mode === 'review';
-        const system = [{ type: 'text', text: AGENT_SYSTEM, cache_control: { type: 'ephemeral' } }];
-        if (review) system.push({ type: 'text', text: REVIEW_SYSTEM });
-        system.push({ type: 'text', text: 'Текущие данные атлета из трекера:\n' + context });
-        const base = { system, tools: AGENT_TOOLS, tool_choice: { type: 'auto' }, messages };
-        let d;
-        if (review) {
-          // Недельный разбор — с адаптивным мышлением: модель сама решает, сколько думать.
-          // Если модель/аккаунт не принимает параметр thinking (400) — повторяем без него.
-          try { d = await claudeCall(env, { ...base, max_tokens: 32000, thinking: { type: 'adaptive' } }); }
-          catch (e) { if (e.status !== 400) throw e; d = await claudeCall(env, { ...base, max_tokens: 16000 }); }
-        } else d = await claudeCall(env, { ...base, max_tokens: 16000 });
-        if (d.stop_reason === 'refusal') return json({ text: 'Не могу помочь с этим запросом. Переформулируй, пожалуйста.', actions: [] });
-        const blocks = d.content || [];
-        let text = blocks.filter(b => b.type === 'text').map(b => b.text).join('').trim();
-        const names = new Set(AGENT_TOOLS.map(t => t.name));
-        const actions = blocks.filter(b => b.type === 'tool_use' && names.has(b.name) && b.input && typeof b.input === 'object')
-          .map(b => ({ id: b.id, name: b.name, input: b.input }));
-        if (d.stop_reason === 'max_tokens') text += (text ? '\n\n' : '') + '(Ответ обрезан — попроси продолжить.)';
-        if (!text && !actions.length) text = 'Пустой ответ — попробуй ещё раз.';
-        return json({ text, actions });
+        return json(await runAgent(env, messages, String(body.context || ''), body.mode === 'review'));
+      }
+
+      // Снимок данных для фонового разбора (KV). Приложение шлёт его после изменений.
+      if (path === '/sync') {
+        if (!env.DATA) return json({ ok: false, error: 'KV не подключён' });
+        const snap = { ts: Date.now(), context: String(body.context || '').slice(0, 80000),
+          messages: Array.isArray(body.messages) ? body.messages.slice(-20) : [],
+          lastReview: String(body.lastReview || ''), tz: Number(body.tz) || 0, enabled: body.enabled !== false };
+        await env.DATA.put('u:' + user.id, JSON.stringify(snap));
+        return json({ ok: true });
+      }
+      // Готовый фоновый разбор: приложение забирает, применяет и подтверждает.
+      if (path === '/review/pull') {
+        if (!env.DATA) return json({ review: null });
+        const r = await env.DATA.get('r:' + user.id, 'json');
+        return json({ review: r || null });
+      }
+      if (path === '/review/ack') {
+        if (!env.DATA) return json({ ok: true });
+        const r = await env.DATA.get('r:' + user.id, 'json');
+        if (r && r.id === body.id) await env.DATA.delete('r:' + user.id);
+        return json({ ok: true });
       }
 
       if (path === '/food') {
@@ -112,7 +117,71 @@ export default {
     }
     return json({ error: 'Не найдено' }, 404);
   },
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(weeklyReviews(env));
+  },
 };
+export { weeklyReviews };
+
+// ИИ-тренер: обычный чат или недельный разбор (review).
+async function runAgent(env, messages, context, review) {
+  const system = [{ type: 'text', text: AGENT_SYSTEM, cache_control: { type: 'ephemeral' } }];
+  if (review) system.push({ type: 'text', text: REVIEW_SYSTEM });
+  system.push({ type: 'text', text: 'Текущие данные атлета из трекера:\n' + String(context).slice(0, 80000) });
+  const base = { system, tools: AGENT_TOOLS, tool_choice: { type: 'auto' }, messages };
+  let d;
+  if (review) {
+    // Недельный разбор — с адаптивным мышлением: модель сама решает, сколько думать.
+    // Если модель/аккаунт не принимает параметр thinking (400) — повторяем без него.
+    try { d = await claudeCall(env, { ...base, max_tokens: 32000, thinking: { type: 'adaptive' } }); }
+    catch (e) { if (e.status !== 400) throw e; d = await claudeCall(env, { ...base, max_tokens: 16000 }); }
+  } else d = await claudeCall(env, { ...base, max_tokens: 16000 });
+  if (d.stop_reason === 'refusal') return { text: 'Не могу помочь с этим запросом. Переформулируй, пожалуйста.', actions: [] };
+  const blocks = d.content || [];
+  let text = blocks.filter(b => b.type === 'text').map(b => b.text).join('').trim();
+  const names = new Set(AGENT_TOOLS.map(t => t.name));
+  const actions = blocks.filter(b => b.type === 'tool_use' && names.has(b.name) && b.input && typeof b.input === 'object')
+    .map(b => ({ id: b.id, name: b.name, input: b.input }));
+  if (d.stop_reason === 'max_tokens') text += (text ? '\n\n' : '') + '(Ответ обрезан — попроси продолжить.)';
+  if (!text && !actions.length) text = 'Пустой ответ — попробуй ещё раз.';
+  return { text, actions };
+}
+
+const REVIEW_Q = 'Еженедельный разбор: проанализируй прошедшую неделю по данным трекера и скорректируй план на следующий цикл — рабочие веса, подходы, повторы, упражнения и питание.';
+const DAY = 864e5;
+
+// Фоновый разбор по расписанию (cron в wrangler.toml): для каждого атлета со свежим снимком
+// проводит разбор, кладёт результат в KV (r:<id>) и присылает итоги сообщением от бота.
+async function weeklyReviews(env, now = Date.now()) {
+  if (!env.DATA) return [];
+  const allowed = (env.ALLOWED_USERS || '').split(',').map(s => s.trim()).filter(Boolean);
+  const done = [];
+  const list = await env.DATA.list({ prefix: 'u:' });
+  for (const k of list.keys) {
+    const uid = k.name.slice(2);
+    if (!allowed.includes(uid)) continue;
+    try {
+      const snap = await env.DATA.get(k.name, 'json');
+      if (!snap || !snap.enabled || now - snap.ts > 21 * DAY) continue;                 // приложение давно не открывали
+      if (snap.lastReview && now - Date.parse(snap.lastReview + 'T12:00:00Z') < 5 * DAY) continue; // разбор был недавно
+      const pending = await env.DATA.get('r:' + uid, 'json');
+      if (pending && now - pending.ts < 5 * DAY) continue;                              // прошлый ещё не забран и свежий
+      const messages = cleanMessages([...(snap.messages || []), { role: 'user', content: REVIEW_Q }]);
+      const r = await runAgent(env, messages, snap.context, true);
+      const date = new Date(now + (snap.tz || 0) * 6e4).toISOString().slice(0, 10);
+      const rec = { id: 'srv' + now, ts: now, date, text: r.text, actions: r.actions, basedOn: snap.ts };
+      await env.DATA.put('r:' + uid, JSON.stringify(rec));
+      const kb = env.APP_URL ? { reply_markup: { inline_keyboard: [[{ text: 'Открыть трекер', web_app: { url: env.APP_URL } }]] } } : {};
+      const tail = r.actions.some(a => a.name === 'set_program' || a.name === 'set_nutrition_goals')
+        ? '\n\nИзменения программы и питания подставятся в трекер автоматически при следующем открытии.' : '';
+      await tgApi(env, 'sendMessage', JSON.stringify({ chat_id: Number(uid), text: ('Еженедельный разбор\n\n' + r.text).slice(0, 3800) + tail, ...kb }));
+      done.push(uid);
+    } catch (e) {
+      try { await tgApi(env, 'sendMessage', JSON.stringify({ chat_id: Number(uid), text: 'Не получилось провести еженедельный разбор: ' + String(e.message || e).slice(0, 300) + '\nОн повторится при открытии трекера.' })); } catch {}
+    }
+  }
+  return done;
+}
 
 async function verifyInitData(initData, token) {
   if (!initData || !token) return null;

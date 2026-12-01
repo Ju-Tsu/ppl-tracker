@@ -309,7 +309,7 @@ async function salvageBlob(name,keys,ok){
 let coreBroken=false;
 async function delBlob(name){const v=await cs.get(name);await cs.del([name,...blobKeys(name,v)])}
 const timers={},pending={};
-const later=(k,fn,ms=800)=>{clearTimeout(timers[k]);pending[k]=fn;timers[k]=setTimeout(()=>{delete pending[k];fn()},ms)};
+const later=(k,fn,ms=800)=>{clearTimeout(timers[k]);pending[k]=fn;timers[k]=setTimeout(()=>{delete pending[k];fn()},ms);if(/^(core|h\d|f\d)/.test(k))try{syncSoon()}catch(e){}};
 // Приложение сворачивают/закрывают — сохраняем отложенное сразу.
 const flush=()=>{for(const k of Object.keys(pending)){clearTimeout(timers[k]);const fn=pending[k];delete pending[k];try{fn()}catch(e){}}};
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')flush()});
@@ -536,8 +536,32 @@ function reviewDue(){const P=state.profile||{},R=state.review||{},today=dkey(Dat
   if(!state.settings.api||!P.goal||agentBusy||loadFailed||coreBroken)return false;
   if(R.tried&&Date.now()-R.tried<10*6e4)return false;
   if(!history.some(h=>h.start>Date.now()-8*864e5))return false;
-  return !R.last||dayDiff(R.last,today)>=7}
+  return !R.last||dayDiff(R.last,today)>=(R.srv?9:7)}
 function maybeReview(){try{if(reviewDue())agentSend(REVIEW_Q,{review:true})}catch(e){}}
+
+// Ответ тренера → чат; в разборе программа и питание применяются сами (если не выключено).
+function takeReply(r,review,date){
+  const acts=(r.actions||[]).map(a=>({id:a.id,name:a.name,input:a.input,st:'new'}));
+  const autoAdj=review&&state.settings.autoAdj!==false;
+  acts.forEach(a=>{if(AUTO[a.name]||(autoAdj&&AUTO_REVIEW[a.name]))try{applyAct(a);if(!AUTO[a.name])a.auto=1}catch(er){a.st='err';a.err=er.message}});
+  chat.push({r:'a',t:r.text||'',ts:Date.now(),acts,...(review?{review:1}:{})});
+  if(review){const d=date||dkey(Date.now()),R=state.review||{};
+    state.review={...R,last:d,log:[...(R.log||[]).filter(x=>x.d!==d),{d,t:String(r.text||'').slice(0,1500)}].slice(-6),unseen:view()!=='agent'?1:0};delete state.review.tried;saveCore();
+    navMarks();if(view()!=='agent')toast(acts.some(a=>a.auto&&a.st==='ok')?'Тренер провёл недельный разбор и скорректировал план':'Тренер провёл недельный разбор')}
+}
+const chatMsgs=()=>{const st={ok:'применено',no:'отклонено',undo:'отменено атлетом',err:'не применилось',new:'ждёт решения атлета'};
+  return chat.filter(m=>!m.err).slice(-30).map(m=>({role:m.r==='u'?'user':'assistant',content:(m.t||'')+(m.acts&&m.acts.length?'\n'+m.acts.map(a=>`[${st[a.st]||a.st}: ${actSum(a)}]`).join('\n'):'')}))};
+
+/* ---- фоновый разбор на сервере: снимок данных → воркер (KV), раз в неделю cron, итог — сообщением от бота ---- */
+let syncOff=false;
+const bgOn=()=>!!(tg&&state&&state.settings.api&&state.profile&&state.profile.goal&&!loadFailed&&!syncOff);
+function syncSoon(){if(bgOn())later('sync',()=>api('/sync',{context:agentCtx(),messages:chatMsgs().slice(-20),lastReview:(state.review||{}).last||'',tz:-new Date().getTimezoneOffset(),enabled:state.settings.autoAdj!==false})
+  .then(r=>{if(r&&r.ok===false)syncOff=true;else if(!(state.review||{}).srv){state.review={...(state.review||{}),srv:1};saveCore()}}).catch(()=>{}),20000)}
+async function pullReview(){if(!bgOn())return;try{
+  const {review:r}=await api('/review/pull',{});if(!r||!r.id||(state.review||{}).got===r.id)return;
+  chat.push({r:'u',t:REVIEW_Q,ts:r.ts,auto:1});takeReply(r,true,r.date);
+  state.review.got=r.id;saveCore();saveChat();if(view()==='agent')render();
+  api('/review/ack',{id:r.id}).catch(()=>{})}catch(e){}}
 
 async function agentSend(text,opt={}){
   text=String(text||'').trim();if(agentBusy||!text)return;
@@ -545,16 +569,9 @@ async function agentSend(text,opt={}){
   if(opt.review){state.review={...(state.review||{}),tried:Date.now()};saveCore()}
   chat.push({r:'u',t:text.slice(0,4000),ts:Date.now(),...(opt.review?{auto:1}:{})});agentBusy=true;saveChat();if(view()==='agent'){render();chatBottom()}
   try{
-    const st={ok:'применено',no:'отклонено',undo:'отменено атлетом',err:'не применилось',new:'ждёт решения атлета'};
-    const msgs=chat.filter(m=>!m.err).slice(-30).map(m=>({role:m.r==='u'?'user':'assistant',content:(m.t||'')+(m.acts&&m.acts.length?'\n'+m.acts.map(a=>`[${st[a.st]||a.st}: ${actSum(a)}]`).join('\n'):'')}));
+    const msgs=chatMsgs();
     const r=await api('/agent',{messages:msgs,context:agentCtx(),...(opt.review?{mode:'review'}:{})});
-    const acts=(r.actions||[]).map(a=>({id:a.id,name:a.name,input:a.input,st:'new'}));
-    const autoAdj=opt.review&&state.settings.autoAdj!==false;
-    acts.forEach(a=>{if(AUTO[a.name]||(autoAdj&&AUTO_REVIEW[a.name]))try{applyAct(a);if(!AUTO[a.name])a.auto=1}catch(er){a.st='err';a.err=er.message}});
-    chat.push({r:'a',t:r.text||'',ts:Date.now(),acts,...(opt.review?{review:1}:{})});
-    if(opt.review){const today=dkey(Date.now()),R=state.review||{};
-      state.review={last:today,log:[...(R.log||[]).filter(x=>x.d!==today),{d:today,t:String(r.text||'').slice(0,1500)}].slice(-6),unseen:view()!=='agent'?1:0};saveCore();
-      navMarks();if(view()!=='agent')toast(acts.some(a=>a.auto&&a.st==='ok')?'Тренер провёл недельный разбор и скорректировал план':'Тренер провёл недельный разбор');}
+    takeReply(r,opt.review);
   }catch(er){chat.push({r:'a',t:'Ошибка: '+er.message,ts:Date.now(),err:1})}
   agentBusy=false;saveChat();if(view()==='agent'){render();chatBottom()}
 }
@@ -929,7 +946,7 @@ window.addEventListener('hashchange',()=>{render();window.scrollTo(0,0)});
   if(!state.welcomed&&!location.hash.slice(1))location.replace('#welcome');
   }catch(e){loadFailed=true;if(!state||!Array.isArray(state.program))state=defaults();toast('Ошибка загрузки: '+e.message)}
   render();
-  setTimeout(maybeReview,1500);
+  setTimeout(async()=>{await pullReview();maybeReview();syncSoon()},1500);
 })();
 // Telegram держит страницу в кэше: сравниваем себя со свежей версией с сервера и один раз перезагружаемся.
 (async()=>{try{

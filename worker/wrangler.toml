@@ -4,9 +4,19 @@ compatibility_date = "2026-11-01"
 
 [vars]
 ALLOWED_ORIGIN = "https://ju-tsu.github.io"
+APP_URL = "https://ju-tsu.github.io/ppl-tracker/"
 # ALLOWED_USERS = "123456789"   # твой Telegram ID (виден в настройках приложения)
 # MODEL = "claude-sonnet-5-5"
 
 # Секреты задаются командами:
 #   npx wrangler secret put BOT_TOKEN
 #   npx wrangler secret put ANTHROPIC_API_KEY
+
+# Снимки данных для фонового разбора тренера и готовые разборы
+[[kv_namespaces]]
+binding = "DATA"
+id = "a70f469431c94f16adb3829278ea0a9c"
+
+# Еженедельный разбор: понедельник 04:00 UTC (07:00 по Москве)
+[triggers]
+crons = ["0 4 * * 1"]

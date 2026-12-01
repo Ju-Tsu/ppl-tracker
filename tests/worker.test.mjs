@@ -64,5 +64,35 @@ const opt=await worker.fetch(new Request('https://w.dev/coach',{method:'OPTIONS'
   globalThis.fetch = async (url, o) => { n++; seen = { b: JSON.parse(o.body) }; return seen.b.thinking ? new Response(JSON.stringify({ error: { message: 'thinking not supported' } }), { status: 400 }) : new Response(JSON.stringify({ stop_reason: 'end_turn', content: [{ type: 'text', text: 'Итоги' }] }), { status: 200 }) };
   const [sr, rr] = await call('/agent', { initData: me, mode: 'review', context: 'DATA', messages: [{ role: 'user', content: 'разбор' }] });
   assert.ok(sr === 200 && rr.text === 'Итоги' && n === 2, 'повтор без thinking после 400');
+  // фоновый разбор: /sync → cron → сообщение бота → /review/pull → /review/ack
+  const { weeklyReviews } = await import('../worker/worker.js');
+  const kv = new Map();
+  env.DATA = { put: async (k, v) => kv.set(k, v), get: async (k, t) => { const v = kv.get(k); return v == null ? null : t === 'json' ? JSON.parse(v) : v },
+    delete: async k => kv.delete(k), list: async ({ prefix }) => ({ keys: [...kv.keys()].filter(k => k.startsWith(prefix)).map(name => ({ name })) }) };
+  env.APP_URL = 'https://ju-tsu.github.io/ppl-tracker/';
+  const [ss, sy] = await call('/sync', { initData: me, context: 'SNAP', messages: [{ role: 'user', content: 'цель' }, { role: 'assistant', content: 'ок' }], lastReview: '', tz: 180 });
+  assert.ok(ss === 200 && sy.ok && JSON.parse(kv.get('u:42')).context === 'SNAP');
+  kv.set('u:7', JSON.stringify({ ts: Date.now(), context: 'чужой', enabled: true }));
+  const tgSent = []; let ai = null;
+  globalThis.fetch = async (url, o) => {
+    if (url.includes('api.telegram.org')) { tgSent.push(JSON.parse(o.body)); return new Response(JSON.stringify({ ok: true }), { status: 200 }) }
+    ai = JSON.parse(o.body);
+    return new Response(JSON.stringify({ stop_reason: 'tool_use', content: [{ type: 'text', text: 'Итоги: жим растёт.' },
+      { type: 'tool_use', id: 'p1', name: 'set_program', input: { days: [{ name: 'A', items: [{ ex: 'bench', sets: 4, reps: '6–8', weight_kg: 62.5 }] }] } }] }), { status: 200 });
+  };
+  const done = await weeklyReviews(env);
+  assert.deepStrictEqual(done, ['42'], 'только разрешённый пользователь');
+  assert.ok(ai.thinking && ai.system.at(-1).text.endsWith('SNAP') && ai.messages.at(-1).content.includes('Еженедельный разбор'));
+  assert.strictEqual(tgSent.length, 1); assert.strictEqual(tgSent[0].chat_id, 42);
+  assert.ok(tgSent[0].text.startsWith('Еженедельный разбор') && tgSent[0].text.includes('при следующем открытии'));
+  assert.strictEqual(tgSent[0].reply_markup.inline_keyboard[0][0].web_app.url, env.APP_URL);
+  assert.deepStrictEqual(await weeklyReviews(env), [], 'повторно в ту же неделю не запускается');
+  const [, pr] = await call('/review/pull', { initData: me });
+  assert.ok(pr.review.id && pr.review.actions[0].input.days[0].items[0].weight_kg === 62.5);
+  await call('/review/ack', { initData: me, id: 'wrong' }); assert.ok(kv.has('r:42'));
+  await call('/review/ack', { initData: me, id: pr.review.id }); assert.ok(!kv.has('r:42'));
+  kv.set('u:42', JSON.stringify({ ...JSON.parse(kv.get('u:42')), lastReview: new Date().toISOString().slice(0, 10) }));
+  assert.deepStrictEqual(await weeklyReviews(env), [], 'локальный разбор был недавно — пропуск');
+  delete env.DATA;
   console.log('agent endpoint: OK');
 }
