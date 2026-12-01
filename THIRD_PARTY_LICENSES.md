@@ -1,7 +1,7 @@
 # Сторонние материалы
 
 ## Иконки — Lucide
-https://lucide.dev · пакет `lucide-static` 1.84.0 · лицензия ISC. Используются: settings, dumbbell, calendar-days, utensils, chart-line, book-open, message-square-text, play, timer, check, camera, pencil, list, send.
+https://lucide.dev · пакет `lucide-static` 1.84.0 · лицензия ISC. Используются: settings, paperclip, file-text, dumbbell, calendar-days, utensils, chart-line, book-open, message-square-text, play, timer, check, camera, pencil, list, send.
 
 ```
 ISC License

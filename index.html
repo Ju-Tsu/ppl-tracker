@@ -180,6 +180,10 @@ details.hs .srow{padding:0 16px 14px}
 .ain{display:flex;gap:8px;align-items:flex-end;margin-top:10px}
 .ain textarea{flex:1;min-height:48px;max-height:160px;border:0;border-radius:14px;background:var(--card2);padding:12px;font-size:16px;resize:none}
 .ain .go{width:52px;min-height:48px;padding:0;flex:none}
+.ain{flex-wrap:wrap}.ain .clip{width:44px;height:48px;color:var(--green)}
+.att{flex:0 0 100%;display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:6px 6px 6px 10px;color:var(--ink);font-size:14px}
+.att img{width:40px;height:40px;object-fit:cover;border-radius:8px}.att svg{color:var(--green)}.att span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.att .icon{width:34px;height:34px}
+.matt{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:700;margin-bottom:4px;opacity:.85}
 .ain{position:sticky;bottom:calc(66px + var(--sb));background:var(--bg);padding:8px 0;z-index:4}
 body.kb .nav,body.kb .rest{display:none}
 body.kb .ain{bottom:0}
@@ -211,7 +215,7 @@ body.welcome .nav,body.welcome .top{display:none}
 <a href="#library" data-v="library"><i data-i="book-open"></i>Каталог</a>
 <a href="#agent" data-v="agent"><i data-i="message-square-text"></i>Тренер</a>
 </nav>
-<input type="file" id="photo" accept="image/*" hidden>
+<input type="file" id="photo" accept="image/*" hidden><input type="file" id="afile" accept="image/*,application/pdf,.pdf,.csv,.txt,.json,.md,.tsv" hidden>
 <div class="sheet" id="sheet" hidden><div class="panel" id="panel"></div></div>
 <div class="toast" id="toast" hidden></div>
 <script>
@@ -353,7 +357,7 @@ const addD=(k,n)=>{const [y,m,d]=k.split('-').map(Number);return dkey(new Date(y
 const dayDiff=(a,b)=>{const p=k=>{const [y,m,d]=k.split('-').map(Number);return Date.UTC(y,m-1,d)};return Math.round((p(b)-p(a))/864e5)};
 const r1=v=>Math.round(v*10)/10;
 /* Иконки: Lucide (lucide.dev), ISC — см. THIRD_PARTY_LICENSES.md */
-const LI={"settings":"<path d=\"M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/>","dumbbell":"<path d=\"M17.596 12.768a2 2 0 1 0 2.829-2.829l-1.768-1.767a2 2 0 0 0 2.828-2.829l-2.828-2.828a2 2 0 0 0-2.829 2.828l-1.767-1.768a2 2 0 1 0-2.829 2.829z\"/><path d=\"m2.5 21.5 1.4-1.4\"/><path d=\"m20.1 3.9 1.4-1.4\"/><path d=\"M5.343 21.485a2 2 0 1 0 2.829-2.828l1.767 1.768a2 2 0 1 0 2.829-2.829l-6.364-6.364a2 2 0 1 0-2.829 2.829l1.768 1.767a2 2 0 0 0-2.828 2.829z\"/><path d=\"m9.6 14.4 4.8-4.8\"/>","calendar-days":"<path d=\"M8 2v3\"/><path d=\"M16 2v3\"/><rect x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"2\"/><path d=\"M3 9h18\"/><path d=\"M8 13h.01\"/><path d=\"M12 13h.01\"/><path d=\"M16 13h.01\"/><path d=\"M8 17h.01\"/><path d=\"M12 17h.01\"/><path d=\"M16 17h.01\"/>","utensils":"<path d=\"M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2\"/><path d=\"M7 2v20\"/><path d=\"M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7\"/>","chart-line":"<path d=\"M3 3v16a2 2 0 0 0 2 2h16\"/><path d=\"m19 9-5 5-4-4-3 3\"/>","book-open":"<path d=\"M12 5v16\"/><path d=\"M20.001 19A2 2 0 0022 17V5a2 2 0 00-1.999-2L16 3.002A5 5 0 0012 5a5 5 0 00-4-2H4a2 2 0 00-2 2v12a2 2 0 001.999 2H8a5 5 0 014 2 5 5 0 014-2z\"/>","message-square-text":"<path d=\"M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z\"/><path d=\"M7 11h10\"/><path d=\"M7 15h6\"/><path d=\"M7 7h8\"/>","play":"<path d=\"M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z\"/>","timer":"<line x1=\"10\" x2=\"14\" y1=\"2\" y2=\"2\"/><line x1=\"12\" x2=\"15\" y1=\"14\" y2=\"11\"/><circle cx=\"12\" cy=\"14\" r=\"8\"/>","check":"<path d=\"M20 6 9 17l-5-5\"/>","camera":"<path d=\"M13.997 4a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 1.759-1.048l.489-.904A2 2 0 0 1 10.004 4z\"/><circle cx=\"12\" cy=\"13\" r=\"3\"/>","pencil":"<path d=\"M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z\"/><path d=\"m15 5 4 4\"/>","list":"<path d=\"M3 5h.01\"/><path d=\"M3 12h.01\"/><path d=\"M3 19h.01\"/><path d=\"M8 5h13\"/><path d=\"M8 12h13\"/><path d=\"M8 19h13\"/>","send":"<path d=\"M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z\"/><path d=\"m21.854 2.147-10.94 10.939\"/>"};
+const LI={"paperclip":"<path d=\"m16 6-8.414 8.586a2 2 0 0 0 2.829 2.829l8.414-8.586a4 4 0 1 0-5.657-5.657l-8.379 8.551a6 6 0 1 0 8.485 8.485l8.379-8.551\"/>","file-text":"<path d=\"M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z\"/><path d=\"M14 2v5a1 1 0 0 0 1 1h5\"/><path d=\"M10 9H8\"/><path d=\"M16 13H8\"/><path d=\"M16 17H8\"/>","settings":"<path d=\"M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/>","dumbbell":"<path d=\"M17.596 12.768a2 2 0 1 0 2.829-2.829l-1.768-1.767a2 2 0 0 0 2.828-2.829l-2.828-2.828a2 2 0 0 0-2.829 2.828l-1.767-1.768a2 2 0 1 0-2.829 2.829z\"/><path d=\"m2.5 21.5 1.4-1.4\"/><path d=\"m20.1 3.9 1.4-1.4\"/><path d=\"M5.343 21.485a2 2 0 1 0 2.829-2.828l1.767 1.768a2 2 0 1 0 2.829-2.829l-6.364-6.364a2 2 0 1 0-2.829 2.829l1.768 1.767a2 2 0 0 0-2.828 2.829z\"/><path d=\"m9.6 14.4 4.8-4.8\"/>","calendar-days":"<path d=\"M8 2v3\"/><path d=\"M16 2v3\"/><rect x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"2\"/><path d=\"M3 9h18\"/><path d=\"M8 13h.01\"/><path d=\"M12 13h.01\"/><path d=\"M16 13h.01\"/><path d=\"M8 17h.01\"/><path d=\"M12 17h.01\"/><path d=\"M16 17h.01\"/>","utensils":"<path d=\"M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2\"/><path d=\"M7 2v20\"/><path d=\"M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7\"/>","chart-line":"<path d=\"M3 3v16a2 2 0 0 0 2 2h16\"/><path d=\"m19 9-5 5-4-4-3 3\"/>","book-open":"<path d=\"M12 5v16\"/><path d=\"M20.001 19A2 2 0 0022 17V5a2 2 0 00-1.999-2L16 3.002A5 5 0 0012 5a5 5 0 00-4-2H4a2 2 0 00-2 2v12a2 2 0 001.999 2H8a5 5 0 014 2 5 5 0 014-2z\"/>","message-square-text":"<path d=\"M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z\"/><path d=\"M7 11h10\"/><path d=\"M7 15h6\"/><path d=\"M7 7h8\"/>","play":"<path d=\"M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z\"/>","timer":"<line x1=\"10\" x2=\"14\" y1=\"2\" y2=\"2\"/><line x1=\"12\" x2=\"15\" y1=\"14\" y2=\"11\"/><circle cx=\"12\" cy=\"14\" r=\"8\"/>","check":"<path d=\"M20 6 9 17l-5-5\"/>","camera":"<path d=\"M13.997 4a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 1.759-1.048l.489-.904A2 2 0 0 1 10.004 4z\"/><circle cx=\"12\" cy=\"13\" r=\"3\"/>","pencil":"<path d=\"M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z\"/><path d=\"m15 5 4 4\"/>","list":"<path d=\"M3 5h.01\"/><path d=\"M3 12h.01\"/><path d=\"M3 19h.01\"/><path d=\"M8 5h13\"/><path d=\"M8 12h13\"/><path d=\"M8 19h13\"/>","send":"<path d=\"M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z\"/><path d=\"m21.854 2.147-10.94 10.939\"/>"};
 const ic=(n,sz=22,ex='')=>`<svg width="${sz}" height="${sz}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"${ex}>${LI[n]}</svg>`;
 document.querySelectorAll('i[data-i]').forEach(e=>e.outerHTML=ic(e.dataset.i,+e.dataset.s||22,' stroke-width="1.8"'));
 const ICON={play:ic('play',18,' fill="currentColor"'),db:ic('dumbbell',17),clock:ic('timer',17),check:ic('check',20,' stroke-width="2.6"'),cam:ic('camera',22),pen:ic('pencil',22),list:ic('list',22),send:ic('send',16)};
@@ -436,17 +440,22 @@ function setWeight(kg,date){kg=num(kg);if(!(kg>=30&&kg<=300))throw new Error('В
   if(d===W[W.length-1][0])state.profile.weight_kg=state.weights[d];saveCore();return d}
 function logWeightUI(){const el=$('#wkg');if(!el||!el.value.trim())return;try{setWeight(el.value);hap('n','success');toast('Вес записан');render()}catch(er){toast(er.message)}}
 
+const COMP=[['body_fat_pct',2,70,'жир','%'],['muscle_kg',10,150,'мышцы',' кг'],['water_pct',20,80,'вода','%'],['visceral_fat',1,60,'висц. жир',''],['bone_kg',0.5,10,'кости',' кг'],['bmr_kcal',600,5000,'BMR',' ккал']];
+const compTxt=c=>COMP.filter(x=>c&&c[x[0]]!=null).map(x=>`${x[3]} ${c[x[0]]}${x[4]}`).join(', ');
 const AUTO={update_profile:1,log_weight:1}; // фиксируют сказанное атлетом — применяются сразу
 function actSum(a){const i=a.input||{};switch(a.name){
   case 'update_profile':return 'профиль: '+Object.entries(i).map(([k,v])=>PF[k]?PF[k].toLowerCase()+' — '+pfv(k,v):'').filter(Boolean).join('; ');
   case 'set_nutrition_goals':return `питание: ${i.kcal} ккал, Б ${i.protein_g}, Ж ${i.fat_g}, У ${i.carbs_net_g}`;
   case 'set_program':return 'программа: '+(i.days||[]).map(d=>`${d.name} (${(d.items||[]).length} упр.)`).join(', ')+(i.sessions_before_rest?`; ${i.sessions_before_rest} подряд → отдых`:'');
-  case 'log_weight':return `вес ${i.kg} кг${i.date?' за '+i.date:''}`}return a.name}
+  case 'log_weight':return `вес ${i.kg} кг${i.date?' за '+i.date:''}${compTxt(i)?' ('+compTxt(i)+')':''}`}return a.name}
 const clampI=(v,a,b)=>{v=Math.round(num(v));if(!(v>=a&&v<=b))throw new Error('Значение вне диапазона: '+v);return v};
 function applyAct(a){const i=a.input||{};
   if(a.name==='update_profile'){a.prev={...state.profile};for(const k in PF)if(i[k]!==undefined&&i[k]!==null&&i[k]!=='')state.profile[k]=typeof i[k]==='string'?i[k].slice(0,300):i[k];
     if(i.weight_kg)try{setWeight(i.weight_kg)}catch(e){}saveCore()}
-  else if(a.name==='log_weight'){a.prevW={date:null};const d=/^\d{4}-\d\d-\d\d$/.test(i.date||'')?i.date:dkey(Date.now());a.prevW={date:d,kg:state.weights[d]};setWeight(i.kg,i.date)}
+  else if(a.name==='log_weight'){a.prevW={date:null};const d=/^\d{4}-\d\d-\d\d$/.test(i.date||'')&&i.date<=dkey(Date.now())?i.date:dkey(Date.now());
+    state.comp=state.comp||{};a.prevW={date:d,kg:state.weights[d],comp:state.comp[d]};setWeight(i.kg,d);
+    const c={};for(const [k,lo,hi] of COMP)if(i[k]!=null){const v=num(i[k]);if(v>=lo&&v<=hi)c[k]=Math.round(v*10)/10}
+    if(Object.keys(c).length){state.comp[d]={...(state.comp[d]||{}),...c};const ks=Object.keys(state.comp).sort();if(ks.length>200)delete state.comp[ks[0]];saveCore()}}
   else if(a.name==='set_nutrition_goals'){const g={kcal:clampI(i.kcal,800,6000),p:clampI(i.protein_g,0,500),f:clampI(i.fat_g,0,400),c:clampI(i.carbs_net_g,0,800)};
     a.prev={...state.settings.goals};state.settings.goals=g;saveCore()}
   else if(a.name==='set_program'){
@@ -467,7 +476,7 @@ function applyAct(a){const i=a.input||{};
   a.st='ok';delete a.err}
 function undoAct(a){
   if(a.name==='update_profile')state.profile=a.prev||{};
-  else if(a.name==='log_weight'){const p=a.prevW||{};if(p.date){if(p.kg)state.weights[p.date]=p.kg;else delete state.weights[p.date]}}
+  else if(a.name==='log_weight'){const p=a.prevW||{};if(p.date){if(p.kg)state.weights[p.date]=p.kg;else delete state.weights[p.date];if(state.comp){if(p.comp)state.comp[p.date]=p.comp;else delete state.comp[p.date]}}}
   else if(a.name==='set_nutrition_goals')state.settings.goals=a.prev;
   else if(a.name==='set_program'){state.program=a.prev.program;state.custom=a.prev.custom;state.settings.days=a.prev.days;addCustom()}
   a.st='undo';saveCore()}
@@ -487,7 +496,7 @@ function agentCtx(){
   return `Сегодня: ${today} (${new Date().toLocaleDateString('ru-RU',{weekday:'long'})}).
 Профиль:
 ${prof}
-Вес: последние записи — ${W.length?W.slice(-14).map(([d,v])=>d.slice(5)+' '+v).join(', '):'нет записей'}. Среднее за 7 дней ${f1(w7)}, за предыдущие 7 дней ${f1(w14)}, 4 недели назад ${f1(w28)}.
+${state.comp&&Object.keys(state.comp).length?'Состав тела (умные весы): '+Object.keys(state.comp).sort().slice(-6).map(d=>d.slice(5)+' '+compTxt(state.comp[d])).join(' | ')+'\n':''}Вес: последние записи — ${W.length?W.slice(-14).map(([d,v])=>d.slice(5)+' '+v).join(', '):'нет записей'}. Среднее за 7 дней ${f1(w7)}, за предыдущие 7 дней ${f1(w14)}, 4 недели назад ${f1(w28)}.
 Цели питания сейчас: ${G.kcal} ккал, белок ${G.p} г, жиры ${G.f} г, чистые углеводы ${G.c} г.
 Питание: сегодня ${Math.round(td.kcal)} ккал (Б ${Math.round(td.p)}); за 7 дней — ${nut(7)}; за 28 дней — ${nut(28)}.
 Расписание: ${state.settings.days} тренировок подряд → 1 день отдыха. Трекер: ${t.h}. ${t.p}
@@ -550,7 +559,7 @@ function takeReply(r,review,date){
     navMarks();if(view()!=='agent')toast(acts.some(a=>a.auto&&a.st==='ok')?'Тренер провёл недельный разбор и скорректировал план':'Тренер провёл недельный разбор')}
 }
 const chatMsgs=()=>{const st={ok:'применено',no:'отклонено',undo:'отменено атлетом',err:'не применилось',new:'ждёт решения атлета'};
-  return chat.filter(m=>!m.err).slice(-30).map(m=>({role:m.r==='u'?'user':'assistant',content:(m.t||'')+(m.acts&&m.acts.length?'\n'+m.acts.map(a=>`[${st[a.st]||a.st}: ${actSum(a)}]`).join('\n'):'')}))};
+  return chat.filter(m=>!m.err).slice(-30).map(m=>({role:m.r==='u'?'user':'assistant',content:(m.att?`[вложение: ${m.att.name}] `:'')+(m.t||'')+(m.acts&&m.acts.length?'\n'+m.acts.map(a=>`[${st[a.st]||a.st}: ${actSum(a)}]`).join('\n'):'')}))};
 
 /* ---- фоновый разбор на сервере: снимок данных → воркер (KV), раз в неделю cron, итог — сообщением от бота ---- */
 let syncOff=false;
@@ -563,25 +572,41 @@ async function pullReview(){if(!bgOn())return;try{
   state.review.got=r.id;saveCore();saveChat();if(view()==='agent')render();
   api('/review/ack',{id:r.id}).catch(()=>{})}catch(e){}}
 
+/* ---- вложения в чат тренера: фото (скрин весов, Whoop, этикетки), PDF, текстовые файлы ---- */
+let agentAtt=null;
+const readB64=f=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]);r.onerror=rej;r.readAsDataURL(f)});
+const readTxt=f=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result));r.onerror=rej;r.readAsText(f)});
+async function pickAtt(f){
+  const name=String(f.name||'файл').slice(0,80);
+  try{
+    if(/^image\//.test(f.type)){const data=await resizeImg(f,1568);agentAtt={kind:'image',name,media_type:'image/jpeg',data,thumb:'data:image/jpeg;base64,'+data}}
+    else if(f.type==='application/pdf'||/\.pdf$/i.test(name)){if(f.size>8e6)throw new Error('PDF больше 8 МБ');agentAtt={kind:'pdf',name,media_type:'application/pdf',data:await readB64(f)}}
+    else if(/^text\//.test(f.type)||/\.(csv|txt|json|md|tsv)$/i.test(name)){if(f.size>3e5)throw new Error('Текстовый файл больше 300 КБ');agentAtt={kind:'text',name,data:await readTxt(f)}}
+    else throw new Error('Поддерживаются фото, PDF и текстовые файлы (csv, txt, json)');
+  }catch(er){agentAtt=null;toast(er.message||'Не удалось прочитать файл')}
+  if(view()==='agent'){render();chatBottom()}
+}
+const attChip=()=>agentAtt?`<div class="att">${agentAtt.thumb?`<img src="${agentAtt.thumb}" alt="">`:ic('file-text',20)}<span>${esc(agentAtt.name)}</span><button class="icon" data-act="attrm" aria-label="Убрать вложение">×</button></div>`:'';
+
 async function agentSend(text,opt={}){
-  text=String(text||'').trim();if(agentBusy||!text)return;
+  text=String(text||'').trim();const att=opt.review?null:agentAtt;if(!text&&att)text='Посмотри вложение';if(agentBusy||!text)return;
   if(!state.settings.api){toast('Сначала подключи ИИ-сервер в настройках');location.hash='settings';return}
   if(opt.review){state.review={...(state.review||{}),tried:Date.now()};saveCore()}
-  chat.push({r:'u',t:text.slice(0,4000),ts:Date.now(),...(opt.review?{auto:1}:{})});agentBusy=true;saveChat();if(view()==='agent'){render();chatBottom()}
+  chat.push({r:'u',t:text.slice(0,4000),ts:Date.now(),...(opt.review?{auto:1}:{}),...(att?{att:{name:att.name,kind:att.kind}}:{})});agentBusy=true;agentAtt=null;saveChat();if(view()==='agent'){render();chatBottom()}
   try{
     const msgs=chatMsgs();
-    const r=await api('/agent',{messages:msgs,context:agentCtx(),...(opt.review?{mode:'review'}:{})});
+    const r=await api('/agent',{messages:msgs,context:agentCtx(),...(opt.review?{mode:'review'}:{}),...(att?{attachment:{kind:att.kind,name:att.name,media_type:att.media_type,data:att.data}}:{})});
     takeReply(r,opt.review);
   }catch(er){chat.push({r:'a',t:'Ошибка: '+er.message,ts:Date.now(),err:1})}
   agentBusy=false;saveChat();if(view()==='agent'){render();chatBottom()}
 }
-const chatBottom=()=>{try{window.scrollTo(0,document.body.scrollHeight)}catch(e){}};
+const chatBottom=()=>{try{window.scrollTo(0,document.documentElement.scrollHeight||document.body.scrollHeight)}catch(e){}};
 const md=t=>esc(t).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/^#{1,4} ?(.*)$/gm,'<b>$1</b>');
 function actCard(a,k,j){const i=a.input||{};let title='',body='';
   if(a.name==='set_nutrition_goals'){title=a.auto?'Питание скорректировано':'Новые цели питания';body=`<p>${i.kcal} ккал · белок ${i.protein_g} г · жиры ${i.fat_g} г · чистые углеводы ${i.carbs_net_g} г</p>${i.reason?`<p>${esc(i.reason)}</p>`:''}`}
   else if(a.name==='set_program'){title=a.auto?'Программа на следующий цикл':'Новая программа';body=`<ul>${(i.days||[]).map(d=>`<li><b style="color:var(--ink)">${esc(d.name)}</b>: ${(d.items||[]).map(x=>{const nx=(i.new_exercises||[]).find(n=>n.id===x.ex);return esc((EX[x.ex]?.n||nx?.name||x.ex)+' '+x.sets+'×'+x.reps+(x.weight_kg?' · '+x.weight_kg+' кг':''))}).join(', ')}</li>`).join('')}</ul>${i.sessions_before_rest?`<p>${i.sessions_before_rest} тренировок подряд → день отдыха</p>`:''}${i.reason?`<p>${esc(i.reason)}</p>`:''}`}
   else if(a.name==='update_profile'){title='Профиль обновлён';body=`<p>${esc(actSum(a).replace(/^профиль: /,''))}</p>`}
-  else if(a.name==='log_weight'){title='Вес записан';body=`<p>${esc(i.kg)} кг${i.date?' · '+esc(ddm(i.date)):''}</p>`}
+  else if(a.name==='log_weight'){title='Вес записан';body=`<p>${esc(i.kg)} кг${i.date?' · '+esc(ddm(i.date)):''}${compTxt(i)?' · '+esc(compTxt(i)):''}</p>`}
   const at=`data-i="${k}" data-j="${j}"`;
   const foot=a.st==='new'?`<div class="srow"><button class="go" data-act="aok" ${at}>Применить</button><button class="ghost sm" data-act="ano" ${at}>Отклонить</button></div>`
     :`<div class="srow" style="align-items:center"><span class="sub">${a.st==='ok'?(AUTO[a.name]?'Сохранено':a.auto?'Применено автоматически':'Применено'):a.st==='no'?'Отклонено':a.st==='undo'?'Отменено':'Не применилось: '+esc(a.err||'')}</span>${a.st==='ok'?`<button class="ghost sm" data-act="aundo" ${at}>Вернуть как было</button>`:''}</div>`;
@@ -591,12 +616,12 @@ function vAgent(){
   const dW=w7!=null&&w14!=null?w7-w14:null;
   const starters=['Хочу похудеть','Хочу набрать мышечную массу','Хочу стать сильнее','Хочу меньше жира и больше мышц'];
   return `<header class="ph"><h1>ИИ-тренер</h1><p class="sub">${P.goal?'Цель: '+esc(P.goal)+(state.review&&state.review.last?' · следующий разбор '+ddm(addD(state.review.last,7)):' · разбор недели — после первой тренировки'):'Расскажи о своей цели — тренер составит программу и питание и будет их корректировать'}</p></header>
-  <section class="card agw"><div><b>${lw?esc(lw[1])+' кг':'—'}</b><span class="sub">${lw?'вес · '+ddm(lw[0])+(dW!=null?` · за неделю ${dW>0?'+':''}${dW.toFixed(1)} кг`:''):'вес ещё не записан'}</span></div><input id="wkg" inputmode="decimal" enterkeyhint="done" placeholder="кг" aria-label="Вес сегодня, кг"><button class="ghost sm" data-act="wlog">Записать</button></section>
+  <section class="card agw"><div><b>${lw?esc(lw[1])+' кг':'—'}</b><span class="sub">${lw?'вес · '+ddm(lw[0])+(state.comp&&state.comp[lw[0]]&&state.comp[lw[0]].body_fat_pct!=null?' · жир '+state.comp[lw[0]].body_fat_pct+'%':'')+(dW!=null?` · за неделю ${dW>0?'+':''}${dW.toFixed(1)} кг`:''):'вес ещё не записан'}</span></div><input id="wkg" inputmode="decimal" enterkeyhint="done" placeholder="кг" aria-label="Вес сегодня, кг"><button class="ghost sm" data-act="wlog">Записать</button></section>
   ${!state.settings.api?`<p class="note">Тренеру нужен ИИ-сервер: шестерёнка → «ИИ-сервер».</p>`:''}
   ${chat.length?'':`<div class="srow">${starters.map(q=>`<button class="ghost sm" data-act="aq" data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div>`}
-  <div class="chat" id="chat">${chat.map((m,k)=>`<div class="msg ${m.r}">${m.auto?'<b>Еженедельный разбор</b>':m.r==='a'?md(m.t):esc(m.t)}${(m.acts||[]).map((a,j)=>actCard(a,k,j)).join('')}</div>`).join('')}${agentBusy?'<div class="msg a busy">Тренер думает…</div>':''}</div>
+  <div class="chat" id="chat">${chat.map((m,k)=>`<div class="msg ${m.r}">${m.att?`<span class="matt">${ic(m.att.kind==='image'?'paperclip':'file-text',15)}${esc(m.att.name)}</span>`:''}${m.auto?'<b>Еженедельный разбор</b>':m.r==='a'?md(m.t):esc(m.t)}${(m.acts||[]).map((a,j)=>actCard(a,k,j)).join('')}</div>`).join('')}${agentBusy?'<div class="msg a busy">Тренер думает…</div>':''}</div>
   ${chat.length?`<div class="srow"><button class="ghost sm" data-act="areview">Разбор недели</button><button class="ghost sm" data-act="anew">Новый разговор</button></div>`:''}
-  <div class="ain"><textarea id="aq" rows="1" enterkeyhint="enter" placeholder="Напиши тренеру…" aria-label="Сообщение тренеру"></textarea><button class="go" data-act="asend" aria-label="Отправить"${agentBusy?' disabled':''}>${ICON.send}</button></div>`;
+  <div class="ain">${attChip()}<button class="icon clip" data-act="attach" aria-label="Прикрепить фото или файл">${ic('paperclip',20)}</button><textarea id="aq" rows="1" enterkeyhint="enter" placeholder="Напиши тренеру…" aria-label="Сообщение тренеру"></textarea><button class="go" data-act="asend" aria-label="Отправить"${agentBusy?' disabled':''}>${ICON.send}</button></div>`;
 }
 
 /* ============ экраны: программа и тренировка ============ */
@@ -662,9 +687,9 @@ function gramsHTML(f){return `<div class="ph2"><h2>${esc(f.n)}</h2><button class
 const gcalc=(f,g)=>({n:f.n,g,kcal:f.kcal*g/100,p:f.p*g/100,f:f.f*g/100,c:f.c*g/100});
 const sortMeals=L=>L.sort((a,b)=>mealTm(a)<mealTm(b)?-1:mealTm(a)>mealTm(b)?1:0);
 function addEntry(e){const L=(meals[foodDay]=meals[foodDay]||[]);L.push({id:'e'+Date.now(),t:Date.now(),tm:e.tm,n:e.n,g:+e.g||0,kcal:+e.kcal||0,p:+e.p||0,f:+e.f||0,c:+e.c||0});sortMeals(L);saveFood(foodDay);hap('n','success')}
-async function resizeImg(file){
+async function resizeImg(file,max=1024){
   const url=URL.createObjectURL(file);try{const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=url});
-  const k=Math.min(1,1024/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+  const k=Math.min(1,max/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);
   return c.toDataURL('image/jpeg',.82).split(',')[1]}finally{URL.revokeObjectURL(url)}
 }
 async function analyze(body){
@@ -753,10 +778,13 @@ function vWelcome(){
 const VIEWS={welcome:vWelcome,program:vProgram,workout:vWorkout,food:vFood,history:vHistory,library:vLibrary,settings:vSettings,agent:vAgent};
 const view=()=>{const h=location.hash.slice(1);return VIEWS[h]?h:'program'};
 function navMarks(v=view()){document.querySelectorAll('#nav a').forEach(a=>{a.classList.toggle('on',a.dataset.v===v);if(a.dataset.v==='workout')a.classList.toggle('live',!!draft);if(a.dataset.v==='agent')a.classList.toggle('live',!!(state.review&&state.review.unseen)&&v!=='agent')})}
+let lastView='';
 function render(){
   if(!state)return;
   const v=view();document.body.classList.toggle('welcome',v==='welcome');$('#app').innerHTML=(coreBroken?'<div class="note" style="color:var(--ink)"><b>Настройки повреждены</b> (программа, цели питания, профиль). Тренировки, питание и чат целы. Можно начать с чистых настроек или импортировать бэкап.<div class="srow" style="margin-top:8px"><button class="go" style="width:auto;min-height:40px;font-size:15px" data-act="corereset">Начать с чистых настроек</button><button class="ghost sm" data-act="importopen">Импорт бэкапа</button></div></div>':loadFailed?'<p class="note" style="color:var(--ink)">Данные из облака Telegram не загрузились, изменения сейчас не сохраняются. Закрой приложение и открой снова.</p>':'')+VIEWS[v]();
   navMarks(v);
+  if(v==='agent'&&lastView!=='agent'){chatBottom();requestAnimationFrame(chatBottom);setTimeout(chatBottom,120)}
+  lastView=v;
   if(v==='agent'&&state.review&&state.review.unseen){state.review.unseen=0;saveCore()}
   if(chartRO){chartRO.disconnect();chartRO=null}
   const s=$('#chs');if(s){chartRO=new ResizeObserver(drawChart);chartRO.observe(s)}
@@ -880,6 +908,8 @@ document.addEventListener('click',async e=>{
   case 'fedit':{const e=(meals[foodDay]||[]).find(x=>x.id===b.dataset.id);if(e)openSheet(entryForm(e));break}
   case 'fdel':{const L=meals[foodDay];if(L&&L[i]&&await ask('Удалить «'+L[i].n+'»?','Удалить')){L.splice(i,1);saveFood(foodDay);render()}break}
   case 'asend':{const t=$('#aq');if(t){const v=t.value;t.value='';agentSend(v)}break}
+  case 'attach':if(!state.settings.api){toast('Сначала подключи ИИ-сервер в настройках');location.hash='settings';return}$('#afile').click();break;
+  case 'attrm':agentAtt=null;render();break;
   case 'aq':agentSend(b.dataset.q);break;
   case 'areview':agentSend(REVIEW_Q,{review:true});break;
   case 'anew':if(await ask('Начать новый разговор? Профиль, цели и программа останутся.','Начать')){chat=[];saveChat();render()}break;
@@ -914,6 +944,7 @@ document.addEventListener('change',async e=>{
   if(t.id==='restsel'){state.settings.rest=+t.value;saveCore()}
   if(t.id==='daysel'){state.settings.days=+t.value;saveCore()}
   if(t.id==='autoadj'){state.settings.autoAdj=t.checked;saveCore()}
+  if(t.id==='afile'&&t.files&&t.files[0]){const f=t.files[0];t.value='';pickAtt(f)}
   if(t.id==='photo'&&t.files&&t.files[0]){const f=t.files[0];t.value='';try{const image=await resizeImg(f);analyze({image,media_type:'image/jpeg'})}catch(er){toast('Не удалось прочитать фото')}}
 });
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='wkg'){e.preventDefault();logWeightUI();return}if(e.key==='Escape'&&!$('#sheet').hidden)closeSheet()});

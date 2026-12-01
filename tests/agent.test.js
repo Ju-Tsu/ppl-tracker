@@ -140,6 +140,22 @@ const click=(d,s)=>{const e=typeof s==='string'?d.querySelector(s):s;if(!e)throw
   assert.ok(calls.some(c=>c.url.endsWith('/review/ack')&&c.b.id==='srv1'),'подтверждено');
   await w.eval('pullReview()');await sleep(50);
   assert.strictEqual(w.eval('chat.filter(m=>m.review).length'),1,'тот же разбор второй раз не добавляется');
+  // 9) Вложение: текстовый файл уходит с сообщением, в чате — только пометка; состав тела со скрина весов
+  let last=null;w.fetch=async(url,o)=>{last=JSON.parse(o.body);return new Response(JSON.stringify({text:'Вес 84.2 кг, жир 17.5%.',actions:[{id:'s1',name:'log_weight',input:{kg:84.2,date:'2026-11-29',body_fat_pct:17.5,muscle_kg:38.4,water_pct:999}}]}),{status:200})};
+  w.location.hash='agent';await sleep(30);
+  await w.eval(`pickAtt(new File(['date;kg\\n1;84'],'scale.csv',{type:'text/csv'}))`);await sleep(30);
+  assert.ok(d.querySelector('.att').textContent.includes('scale.csv'),'превью вложения');
+  click(d,'[data-act=asend]');await sleep(100);
+  assert.strictEqual(last.attachment.kind,'text');assert.strictEqual(last.messages.at(-1).content,'[вложение: scale.csv] Посмотри вложение');
+  assert.ok(!d.querySelector('.att'),'вложение отправлено и убрано');
+  assert.ok(d.querySelector('.msg.u .matt').textContent.includes('scale.csv'));
+  assert.ok(!w.eval('JSON.stringify(chat)').includes('date;kg'),'содержимое файла не хранится в чате');
+  assert.deepStrictEqual(JSON.parse(w.eval("JSON.stringify(state.comp['2026-11-29'])")),{body_fat_pct:17.5,muscle_kg:38.4},'неправдоподобная вода отброшена');
+  assert.ok(w.eval('agentCtx()').includes('Состав тела (умные весы): 11-29 жир 17.5%, мышцы 38.4 кг'));
+  // 10) При открытии чата — прокрутка к последнему сообщению
+  const scrolls=[];w.scrollTo=(x,y)=>scrolls.push(y);
+  w.location.hash='food';await sleep(30);scrolls.length=0;w.location.hash='agent';await sleep(200);
+  assert.ok(scrolls.length&&scrolls.every(y=>y===w.document.documentElement.scrollHeight||y===w.document.body.scrollHeight),'прокрутка вниз при входе');
   console.log('agent tests: OK');
   process.exit(0);
 })().catch(e=>{console.error('FAIL',e);process.exit(1)});

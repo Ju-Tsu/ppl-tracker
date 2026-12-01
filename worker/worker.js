@@ -52,6 +52,22 @@ export default {
       if (path === '/agent') {
         const messages = cleanMessages(body.messages);
         if (!messages.length) return json({ error: 'Пустой запрос' }, 400);
+        const att = body.attachment;
+        if (att && att.data) {
+          // Вложение — к последнему сообщению атлета, перед его текстом.
+          const last = messages[messages.length - 1], blocks = [];
+          const data = String(att.data), name = String(att.name || 'файл').slice(0, 80);
+          if (att.kind === 'image') {
+            if (data.length > 7_000_000) return json({ error: 'Изображение слишком большое' }, 413);
+            blocks.push({ type: 'image', source: { type: 'base64', media_type: /^image\/(jpeg|png|webp|gif)$/.test(att.media_type) ? att.media_type : 'image/jpeg', data } });
+          } else if (att.kind === 'pdf') {
+            if (data.length > 11_000_000) return json({ error: 'PDF слишком большой' }, 413);
+            blocks.push({ type: 'document', source: { type: 'base64', media_type: 'application/pdf', data }, title: name });
+          } else if (att.kind === 'text') {
+            blocks.push({ type: 'text', text: `Файл «${name}»:\n` + data.slice(0, 200000) });
+          }
+          if (blocks.length) last.content = [...blocks, { type: 'text', text: `[вложение: ${name}] ` + last.content }];
+        }
         return json(await runAgent(env, messages, String(body.context || ''), body.mode === 'review'));
       }
 
@@ -252,6 +268,7 @@ const AGENT_SYSTEM = `Ты — персональный тренер по сил
 2. Когда данных хватает — сохрани профиль (update_profile), рассчитай калории и БЖУ и предложи их (set_nutrition_goals), предложи программу (set_program). Объясни расчёт в 2–4 строках: какая формула, какой дефицит/профицит и почему.
 3. При пересмотре опирайся на факты из трекера: тренд веса (среднее за неделю, а не один замер), соблюдение калорий и белка, рост рабочих весов/повторов, пропуски. Меняй план небольшими шагами (калории ±100–250 ккал, объём ±2–4 подхода на мышцу в неделю) и говори, что именно изменилось и почему.
 4. Когда атлет пишет вес — вызывай log_weight.
+6. Атлет может прикрепить фото или файл: скрин умных весов или InBody, Whoop/Garmin, этикетку продукта, анализы, выгрузку CSV. Внимательно прочитай цифры с изображения, перечисли, что увидел, и интерпретируй относительно цели и динамики. Вес и состав тела со скрина весов сохрани через log_weight (с датой замера, если она видна). Если цифры нечитаемы — скажи, что именно не разобрал. По анализам крови не ставь диагнозов — только общие пояснения и совет обсудить с врачом.
 5. Если тип питания в профиле задан (например, кето) — соблюдай его ограничения в рекомендациях.
 
 Инструменты не применяют изменения сразу: атлет увидит карточку и нажмёт «Применить». Поэтому всегда сначала коротко напиши словами, что предлагаешь, и потом вызывай инструмент. Для программы используй только id упражнений из библиотеки в данных; если нужного упражнения нет — добавь его через new_exercises в set_program.
@@ -376,12 +393,18 @@ const AGENT_TOOLS = [
   },
   {
     name: 'log_weight',
-    description: 'Записать вес тела атлета.',
+    description: 'Записать вес тела атлета и, если известны (например, со скрина умных весов), показатели состава тела.',
     input_schema: {
       type: 'object',
       properties: {
         kg: { type: 'number' },
-        date: { type: 'string', description: 'YYYY-MM-DD, по умолчанию сегодня' },
+        date: { type: 'string', description: 'YYYY-MM-DD, по умолчанию сегодня; со скрина — дата замера' },
+        body_fat_pct: { type: 'number', description: 'Процент жира' },
+        muscle_kg: { type: 'number', description: 'Мышечная масса, кг (скелетная, если весы её показывают)' },
+        water_pct: { type: 'number' },
+        visceral_fat: { type: 'number', description: 'Уровень висцерального жира' },
+        bone_kg: { type: 'number' },
+        bmr_kcal: { type: 'integer', description: 'Основной обмен по данным весов' },
       },
       required: ['kg'],
       additionalProperties: false,

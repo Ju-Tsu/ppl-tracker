@@ -64,6 +64,16 @@ const opt=await worker.fetch(new Request('https://w.dev/coach',{method:'OPTIONS'
   globalThis.fetch = async (url, o) => { n++; seen = { b: JSON.parse(o.body) }; return seen.b.thinking ? new Response(JSON.stringify({ error: { message: 'thinking not supported' } }), { status: 400 }) : new Response(JSON.stringify({ stop_reason: 'end_turn', content: [{ type: 'text', text: 'Итоги' }] }), { status: 200 }) };
   const [sr, rr] = await call('/agent', { initData: me, mode: 'review', context: 'DATA', messages: [{ role: 'user', content: 'разбор' }] });
   assert.ok(sr === 200 && rr.text === 'Итоги' && n === 2, 'повтор без thinking после 400');
+  // вложения: картинка/PDF/текст идут блоками перед текстом последнего сообщения
+  globalThis.fetch = async (url, o) => { seen = { b: JSON.parse(o.body) }; return new Response(JSON.stringify({ stop_reason: 'end_turn', content: [{ type: 'text', text: 'Вижу 84.2 кг' }] }), { status: 200 }) };
+  await call('/agent', { initData: me, context: 'C', messages: [{ role: 'user', content: 'было' }, { role: 'assistant', content: 'ок' }, { role: 'user', content: 'что на весах?' }], attachment: { kind: 'image', name: 'scale.jpg', media_type: 'image/jpeg', data: 'aGVsbG8=' } });
+  const lm = seen.b.messages.at(-1);
+  assert.strictEqual(lm.content[0].type, 'image'); assert.strictEqual(lm.content[1].text, '[вложение: scale.jpg] что на весах?');
+  assert.strictEqual(typeof seen.b.messages[0].content, 'string', 'старые сообщения без вложения');
+  await call('/agent', { initData: me, messages: [{ role: 'user', content: 'анализы' }], attachment: { kind: 'pdf', name: 'lab.pdf', data: 'JVBERi0=' } });
+  assert.strictEqual(seen.b.messages[0].content[0].type, 'document');
+  await call('/agent', { initData: me, messages: [{ role: 'user', content: 'csv' }], attachment: { kind: 'text', name: 'w.csv', data: 'date;kg\n1;84' } });
+  assert.ok(seen.b.messages[0].content[0].text.startsWith('Файл «w.csv»'));
   // фоновый разбор: /sync → cron → сообщение бота → /review/pull → /review/ack
   const { weeklyReviews } = await import('../worker/worker.js');
   const kv = new Map();
