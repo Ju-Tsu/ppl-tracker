@@ -17,8 +17,9 @@ function cloud(){
   };
   return c;
 }
-function boot(c,hash='settings'){
+function boot(c,hash='settings',z){
   const dom=new JSDOM(page,{runScripts:'dangerously',pretendToBeVisual:true,url:'https://x.test/#'+hash,beforeParse(w){
+    if(z)Object.assign(w,{CompressionStream,DecompressionStream,TextEncoder,TextDecoder});
     w.ResizeObserver=class{observe(){}disconnect(){}};w.scrollTo=()=>{};
     w.Telegram={WebApp:{initData:'x',initDataUnsafe:{},isVersionAtLeast:()=>true,ready(){},expand(){},setHeaderColor(){},setBackgroundColor(){},setBottomBarColor(){},disableVerticalSwipes(){},
       HapticFeedback:{impactOccurred(){},notificationOccurred(){},selectionChanged(){}},BackButton:{show(){},hide(){},onClick(){},offClick(){}},CloudStorage:c.api}};
@@ -100,5 +101,33 @@ const input=(w,sel,v)=>{const e=w.document.querySelector(sel);e.value=v;e.dispat
   assert.ok(w.document.body.textContent.includes('Переписка не загрузилась'));
   w.eval("chat.push({r:'u',t:'новое',ts:3});saveChat();flush()");await sleep(100);
   assert.strictEqual(c7.db.chat,'bad.2','старая переписка не затёрта');
+
+  // 10) Компактный формат: сжатие, куски ≤4000 байт; старые блобы переводятся; непрочитанный месяц не затирается
+  const c8=cloud();c8.maxBytes=4096;
+  const ex=Array.from({length:8},(_,i)=>({ex:'bench',sets:[{w:'60',r:'10'},{w:'62.5',r:'8'}]}));
+  const H=Array.from({length:25},(_,i)=>({id:'h'+i,day:'chest',name:'Грудь и плечи',start:Date.UTC(2026,10,1+i,10),end:Date.UTC(2026,10,1+i,11),ex}));
+  const oldH=JSON.stringify(H);c8.db.h202611=String(Math.ceil(oldH.length/1000));for(let i=0;i*1000<oldH.length;i++)c8.db['h202611_'+i]=oldH.slice(i*1000,(i+1)*1000);
+  c8.db.f202610='1';c8.db.f202610_0='{"2026-10-05":[{"id":"e1","n":"обрыв';  // повреждённый месяц
+  const k0=Object.keys(c8.db).length;
+  w=boot(c8,'settings',true);await sleep(300);
+  assert.strictEqual(w.eval('history.length'),25);assert.ok(w.eval("badBlob.has('f202610')"));
+  await w.eval('compactAll()');await sleep(100);
+  assert.ok(/\.z$/.test(c8.db.h202611),'тренировки переписаны сжатыми: '+c8.db.h202611);
+  assert.ok(/\.z$/.test(c8.db.core),'core тоже сжат');
+  assert.strictEqual(c8.db.f202610_0,'{"2026-10-05":[{"id":"e1","n":"обрыв','повреждённый месяц не тронут');
+  assert.ok(Object.keys(c8.db).length<k0,"ключей стало меньше: "+k0+' → '+Object.keys(c8.db).length);
+  assert.ok(Object.values(c8.db).every(v=>Buffer.byteLength(v)<=4000));
+  assert.ok(w.document.body.textContent.includes('Облако Telegram: занято'),'счётчик ключей в настройках');
+  // повреждённый месяц: новая запись еды в него не сохраняется
+  w.eval("foodDay='2026-10-06';addEntry({tm:'10:00',n:'x',kcal:100})");await sleep(1000);
+  assert.strictEqual(c8.db.f202610,'1','месяц с ошибкой чтения не перезаписан');
+  w=boot(c8,'history',true);await sleep(300);
+  assert.strictEqual(w.eval('history.length'),25,'сжатые тренировки читаются после перезапуска');
+  // без CompressionStream — читать сжатое не может, но и не портит: пишет несжатое по байтам; эмодзи не рвутся
+  const c9=cloud();c9.maxBytes=4096;w=boot(c9,'food');await sleep(300);
+  w.eval("addEntry({tm:'09:00',n:'🍳'.repeat(1500)+'яичница',kcal:300})");await sleep(1200);
+  const fk=Object.keys(c9.db).filter(k=>/^f\d{6}_/.test(k));assert.ok(fk.length>=2&&!/\.z$/.test(c9.db[fk[0].split('_')[0]]));
+  assert.ok(fk.every(k=>!/[\uD800-\uDBFF]$/.test(c9.db[k])&&!/^[\uDC00-\uDFFF]/.test(c9.db[k])),'суррогатные пары не разорваны');
+  w=boot(c9,'food');await sleep(300);assert.ok(w.eval("Object.values(meals)[0][0].n.endsWith('яичница')"));
   console.log('storage tests: OK');process.exit(0);
 })().catch(e=>{console.error('FAIL',e);process.exit(1)});

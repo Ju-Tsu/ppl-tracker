@@ -303,24 +303,37 @@ const cs={
   keys:()=>new Promise((r,j)=>{if(CS)return CS.getKeys((e,v)=>e?j(cserr(e)):r(v||[]));const o=[];try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith('ppl:'))o.push(k.slice(4))}}catch(e){}r(o)}),
   del:ks=>new Promise(r=>{if(!ks.length)return r();CS?CS.removeItems(ks,()=>r()):(ks.forEach(lsd),r())})
 };
-// Кусок ≤1000 символов: ≤3000 байт в UTF-8 даже для кириллицы — проходит лимит облака, считай его хоть в символах, хоть в байтах.
-const CH=1000;
-// Блоб режется на куски. Ключ name = "версия.число_кусков" (старый формат — просто число), куски name_версия_i (старые — name_i).
+// Лимит облака — 4096 байт на значение. Куски набираются по байтам UTF-8 (≤4000, с запасом), суррогатные пары не разрываются.
+const CB=4000;
+function splitB(s){const out=[];let i=0;while(i<s.length){let j=i,b=0;
+  while(j<s.length){const c=s.charCodeAt(j),pair=c>=0xD800&&c<0xDC00&&j+1<s.length,w=c<0x80?1:c<0x800?2:pair?4:3;if(b+w>CB)break;b+=w;j+=pair?2:1}
+  out.push(s.slice(i,j));i=j}return out.length?out:['']}
+// Сжатие: deflate (встроенный CompressionStream) → base64. Нет API — пишем как есть.
+const zOK=typeof CompressionStream==='function'&&typeof DecompressionStream==='function'&&typeof TextEncoder==='function';
+async function zpipe(bytes,T){const t=new T('deflate-raw'),w=t.writable.getWriter();w.write(bytes).catch(()=>{});w.close().catch(()=>{});
+  const r=t.readable.getReader(),parts=[];let n=0;for(;;){const {done,value}=await r.read();if(done)break;parts.push(value);n+=value.length}
+  const b=new Uint8Array(n);let o=0;for(const p of parts){b.set(p,o);o+=p.length}return b}
+const b64=b=>{let s='';for(let i=0;i<b.length;i+=0x8000)s+=String.fromCharCode.apply(null,b.subarray(i,i+0x8000));return btoa(s)};
+async function zenc(s){if(!zOK)return null;try{const z=b64(await zpipe(new TextEncoder().encode(s),CompressionStream));
+  if(await zdec(z)!==s)return null;return z}catch(e){return null}} // проверяем, что распаковывается в то же самое
+async function zdec(z){return new TextDecoder().decode(await zpipe(Uint8Array.from(atob(z),c=>c.charCodeAt(0)),DecompressionStream))}
+const isZ=v=>/\.z$/.test(String(v||''));
+// Блоб режется на куски. Ключ name = "версия.число_кусков[.z]" (.z — сжато; старый формат — просто число), куски name_версия_i (старые — name_i).
 // Новая версия пишется в новые ключи и включается одной записью name — прерванная запись не портит прежние данные.
 const blobKeys=(name,v)=>{v=String(v||'');if(!v)return[];const [g,n]=v.includes('.')?v.split('.'):['',v];return Array.from({length:+n||0},(_,i)=>name+'_'+(g?g+'_':'')+i)};
 let loadFailed=false;const blobQ={};
 function putBlob(name,obj){
   if(loadFailed)return Promise.reject(new Error('Данные не загрузились — изменения не сохраняются'));
-  const run=async()=>{const s=JSON.stringify(obj),n=Math.max(1,Math.ceil(s.length/CH)),oldv=await cs.get(name),g=Date.now().toString(36);
-    for(let i=0;i<n;i++)await cs.set(name+'_'+g+'_'+i,s.slice(i*CH,(i+1)*CH));
-    await cs.set(name,g+'.'+n);
+  const run=async()=>{const raw=JSON.stringify(obj),z=await zenc(raw),parts=splitB(z||raw),oldv=await cs.get(name),g=Date.now().toString(36);
+    for(let i=0;i<parts.length;i++)await cs.set(name+'_'+g+'_'+i,parts[i]);
+    await cs.set(name,g+'.'+parts.length+(z?'.z':''));
     await cs.del(blobKeys(name,oldv))};
   return blobQ[name]=(blobQ[name]||Promise.resolve()).catch(()=>{}).then(run);
 }
 async function getBlob(name){
-  const ks=blobKeys(name,await cs.get(name));if(!ks.length)return null;let s='';
+  const v=await cs.get(name),ks=blobKeys(name,v);if(!ks.length)return null;let s='';
   for(let i=0;i<ks.length;i+=20){const part=ks.slice(i,i+20),o=await cs.gets(part);s+=part.map(k=>o[k]||'').join('')}
-  try{return JSON.parse(s)}catch(e){const er=new Error('повреждены данные «'+name+'»');er.corrupt=true;throw er}
+  try{return JSON.parse(isZ(v)?await zdec(s):s)}catch(e){const er=new Error('повреждены данные «'+name+'»');er.corrupt=true;throw er}
 }
 // Поиск целой прежней версии блоба среди оставшихся кусков (новые версии — первыми, старый формат — последним).
 async function salvageBlob(name,keys,ok){
@@ -330,7 +343,7 @@ async function salvageBlob(name,keys,ok){
   for(const id of ids){const n=Math.max(...g[id])+1;if(new Set(g[id]).size!==n)continue;
     const ks=Array.from({length:n},(_,i)=>name+'_'+(id?id+'_':'')+i);let s='';
     for(let i=0;i<ks.length;i+=20){const part=ks.slice(i,i+20),o=await cs.gets(part);s+=part.map(k=>o[k]||'').join('')}
-    try{const v=JSON.parse(s);if(ok(v))return v}catch(e){}}
+    for(const dz of [0,1])try{const v=JSON.parse(dz?await zdec(s):s);if(ok(v))return v}catch(e){}}
   return null;
 }
 let coreBroken=false;
@@ -343,8 +356,11 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 window.addEventListener('pagehide',flush);
 const mkey=t=>{const d=new Date(t);return d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')};
 const saveCore=(ms=300)=>later('core',()=>putBlob('core',state).catch(e=>toast('Не удалось сохранить: '+e.message)),ms);
-const saveHist=t=>{const k=mkey(t);later('h'+k,()=>putBlob('h'+k,history.filter(h=>mkey(h.start)===k)))};
-const saveFood=dk=>{const k=dk.slice(0,4)+dk.slice(5,7);later('f'+k,()=>{const o={};for(const d in meals)if(d.slice(0,4)+d.slice(5,7)===k&&meals[d].length)o[d]=meals[d];return putBlob('f'+k,o)})};
+// Месяц, который не прочитался при запуске, не перезаписываем — иначе он затрётся неполными данными.
+const badBlob=new Set();const blocked=n=>{if(!badBlob.has(n))return false;toast('Данные за этот месяц не загрузились — перезапусти приложение, иначе запись не сохранится');return true};
+let cloudKeys=0;
+const saveHist=t=>{const k=mkey(t);if(blocked('h'+k))return;later('h'+k,()=>putBlob('h'+k,history.filter(h=>mkey(h.start)===k)))};
+const saveFood=dk=>{const k=dk.slice(0,4)+dk.slice(5,7);if(blocked('f'+k))return;later('f'+k,()=>{const o={};for(const d in meals)if(d.slice(0,4)+d.slice(5,7)===k&&meals[d].length)o[d]=meals[d];return putBlob('f'+k,o)})};
 const saveDraft=()=>{const v=draft?JSON.stringify(draft):'';v?lss('draft',v):lsd('draft');later('draft',()=>(draft?putBlob('draft',draft):delBlob('draft')).catch(()=>{}),1500)};
 
 let state=null,history=[],meals={},draft=null;
@@ -727,7 +743,7 @@ const prodHTML=()=>`<div class="ph2"><h2>Продукты</h2><button class="ico
 function gramsHTML(f){return `<div class="ph2"><h2>${esc(f.n)}</h2><button class="icon" data-act="close" aria-label="Закрыть">×</button></div>${tmField(tmDef())}<label class="fl">Сколько грамм<input id="fg" inputmode="decimal" value="100" data-id="${esc(f.id)}"></label><p class="note" id="fgres"></p><div class="fin"><button class="go" data-act="faddg" data-id="${esc(f.id)}">Записать</button>${f.lib?'':`<button class="ghost danger" data-act="fprodDel" data-id="${esc(f.id)}">Удалить продукт</button>`}</div>`}
 const gcalc=(f,g)=>({n:f.n,g,kcal:f.kcal*g/100,p:f.p*g/100,f:f.f*g/100,c:f.c*g/100});
 const sortMeals=L=>L.sort((a,b)=>mealTm(a)<mealTm(b)?-1:mealTm(a)>mealTm(b)?1:0);
-function addEntry(e){const L=(meals[foodDay]=meals[foodDay]||[]);L.push({id:'e'+Date.now(),t:Date.now(),tm:e.tm,n:e.n,g:+e.g||0,kcal:+e.kcal||0,p:+e.p||0,f:+e.f||0,c:+e.c||0,...(e.items&&e.items.length?{items:e.items}:{})});sortMeals(L);saveFood(foodDay);hap('n','success')}
+function addEntry(e){const L=(meals[foodDay]=meals[foodDay]||[]);L.push({id:'e'+Date.now(),t:Date.now(),tm:e.tm,n:e.n,g:r1(+e.g||0),kcal:Math.round(+e.kcal||0),p:r1(+e.p||0),f:r1(+e.f||0),c:r1(+e.c||0),...(e.items&&e.items.length?{items:e.items}:{})});sortMeals(L);saveFood(foodDay);hap('n','success')}
 async function resizeImg(file,max=1024){
   const url=URL.createObjectURL(file);try{const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=url});
   const k=Math.min(1,max/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);
@@ -737,7 +753,7 @@ async function resizeImg(file,max=1024){
 function foodHints(){const P=state.profile||{},own=(state.foods||[]).filter(f=>!f.seed).slice(0,40),seen=new Set(),rec=[];
   for(let i=0;i<10&&rec.length<25;i++)(meals[addD(dkey(Date.now()),-i)]||[]).forEach(e=>{const k=String(e.n).toLowerCase();if(!seen.has(k)&&rec.length<25){seen.add(k);rec.push(`${e.n} ${e.g?Math.round(e.g)+' г ':''}${Math.round(e.kcal)} ккал`)}});
   return [P.diet?'Тип питания: '+P.diet:'',own.length?'Свои продукты атлета (на 100 г ккал/Б/Ж/У): '+own.map(f=>`${f.n} ${Math.round(f.kcal)}/${r1(f.p)}/${r1(f.f)}/${r1(f.c)}`).join('; '):'',rec.length?'Недавно ел: '+rec.join('; '):''].filter(Boolean).join('\n')}
-const fitOut=()=>fItems.slice(0,10).map(x=>({n:x.n.slice(0,40),g:Math.round(x.g),kcal:r1(x.kcal),p:r1(x.p),f:r1(x.f),c:r1(x.c)}));
+const fitOut=()=>fItems.slice(0,10).map(x=>({n:x.n.slice(0,40),g:Math.round(x.g),kcal:Math.round(x.kcal),p:r1(x.p),f:r1(x.f),c:r1(x.c)}));
 // Распознавание: фото/описание + история уточнений → форма с составом. fx живёт, пока открыта карточка.
 function analyze(body){fx={image:body.image||null,text:body.text||'',fixes:[],prev:null,id:null,tm:null};runFood()}
 async function runFood(){
@@ -815,7 +831,7 @@ function vSettings(){
   <label style="display:grid"><input class="wide" id="apiurl" placeholder="https://ppl-coach.имя.workers.dev" value="${esc(S.api)}" autocomplete="off"></label>
   ${u?`<p class="sub">Твой Telegram ID для настройки сервера: <b style="color:var(--ink)">${esc(u.id)}</b></p>`:''}
   <div class="srow"><button class="ghost sm" data-act="apitest">Проверить связь</button></div></section>
-  <section class="card set"><h2>Данные</h2><div class="srow"><button class="ghost sm" data-act="sendbackup">${ICON.send} Бэкап в чат</button><button class="ghost sm" data-act="export">Скопировать бэкап</button><button class="ghost sm" data-act="importopen">Импорт</button></div></section>`;
+  <section class="card set"><h2>Данные</h2>${CS&&cloudKeys?`<p class="sub" style="margin-top:6px">Облако Telegram: занято ${cloudKeys} из 1024 ключей</p>`:''}<div class="srow"><button class="ghost sm" data-act="sendbackup">${ICON.send} Бэкап в чат</button><button class="ghost sm" data-act="export">Скопировать бэкап</button><button class="ghost sm" data-act="importopen">Импорт</button></div></section>`;
 }
 
 const WI=(n,sz=24)=>ic(n,sz,' stroke-width="1.8"');
@@ -1024,6 +1040,19 @@ document.addEventListener('focusin',e=>{if(!typing(e.target))return;document.bod
 document.addEventListener('focusout',()=>setTimeout(()=>{if(!typing(document.activeElement))document.body.classList.remove('kb')},120));
 window.addEventListener('hashchange',()=>{render();window.scrollTo(0,0)});
 
+/* ---- перевод старых блобов в компактный формат (сжатие + куски по байтам), по одному, из данных в памяти ---- */
+async function compactAll(){
+  try{if(loadFailed||coreBroken||!zOK)return;const keys=await cs.keys();
+    for(const k of keys.filter(k=>/^(core|chat|h\d{6}|f\d{6})$/.test(k))){
+      if(badBlob.has(k)||(k==='chat'&&chatBad)||loadFailed)continue;
+      const v=await cs.get(k);if(isZ(v))continue;
+      const m=k.slice(1),obj=k==='core'?state:k==='chat'?chat.slice(-CHAT_KEEP):k[0]==='h'?history.filter(h=>mkey(h.start)===m)
+        :Object.fromEntries(Object.entries(meals).filter(([d,L])=>d.slice(0,4)+d.slice(5,7)===m&&L.length));
+      await putBlob(k,obj)}
+  }catch(e){}
+  try{cloudKeys=(await cs.keys()).length;if(cloudKeys>900)toast('Облако Telegram почти заполнено: '+cloudKeys+' из 1024 ключей');if(view()==='settings')render()}catch(e){}
+}
+
 /* ============ старт ============ */
 (async()=>{
   try{
@@ -1041,15 +1070,16 @@ window.addEventListener('hashchange',()=>{render();window.scrollTo(0,0)});
     if(keys.includes('chat'))try{const c=await getBlob('chat');if(Array.isArray(c))chat=c;else chatBad=true}catch(e){
       const c=e.corrupt?await salvageBlob('chat',keys,Array.isArray).catch(()=>null):null;
       if(c){chat=c;putBlob('chat',c).catch(()=>{})}else{chatBad=true;toast('Переписка с тренером не загрузилась — перезапусти приложение')}}
-    for(const k of keys.filter(k=>/^h\d{6}$/.test(k))){try{const a=await getBlob(k);if(Array.isArray(a))history.push(...a)}catch(e){toast('Не прочитались тренировки за '+k.slice(5)+'.'+k.slice(1,5))}}
+    for(const k of keys.filter(k=>/^h\d{6}$/.test(k))){try{const a=await getBlob(k);if(Array.isArray(a))history.push(...a)}catch(e){badBlob.add(k);toast('Не прочитались тренировки за '+k.slice(5)+'.'+k.slice(1,5))}}
     history.sort((a,b)=>b.start-a.start);
-    for(const k of keys.filter(k=>/^f\d{6}$/.test(k))){try{const o=await getBlob(k);if(o)Object.assign(meals,o)}catch(e){}}
+    for(const k of keys.filter(k=>/^f\d{6}$/.test(k))){try{const o=await getBlob(k);if(o)Object.assign(meals,o)}catch(e){badBlob.add(k);toast('Не прочиталось питание за '+k.slice(5)+'.'+k.slice(1,5))}}
     try{draft=JSON.parse(lsg('draft'))}catch(e){}
     if(!draft&&keys.includes('draft'))try{draft=await getBlob('draft')}catch(e){}
   if(!state.welcomed&&!location.hash.slice(1))location.replace('#welcome');
   }catch(e){loadFailed=true;if(!state||!Array.isArray(state.program))state=defaults();toast('Ошибка загрузки: '+e.message)}
   render();
   setTimeout(async()=>{await recoverReply();await pullReview();maybeReview();syncSoon()},1500);
+  setTimeout(compactAll,6000);
 })();
 // Telegram держит страницу в кэше: сравниваем себя со свежей версией с сервера и один раз перезагружаемся.
 (async()=>{try{
