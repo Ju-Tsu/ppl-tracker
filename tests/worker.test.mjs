@@ -44,7 +44,7 @@ const opt=await worker.fetch(new Request('https://w.dev/coach',{method:'OPTIONS'
   assert.strictEqual(seen.b.fallbacks, 'default');
   assert.strictEqual(seen.headers['anthropic-beta'], 'server-side-fallback-2026-07-01');
   assert.deepStrictEqual(seen.b.tool_choice, { type: 'auto' });
-  assert.deepStrictEqual(seen.b.tools.map(t => t.name), ['update_profile', 'set_nutrition_goals', 'set_program', 'log_weight']);
+  assert.deepStrictEqual(seen.b.tools.map(t => t.name), ['remember','update_profile','set_nutrition_goals','set_program','log_weight']);
   assert.ok(seen.b.system[0].cache_control && seen.b.system[1].text.includes('Профиль не заполнен.'));
   assert.strictEqual(r.text, 'Предлагаю 2100 ккал.');
   assert.deepStrictEqual(r.actions.map(a => a.name), ['set_nutrition_goals'], 'неизвестный инструмент отброшен');
@@ -103,6 +103,22 @@ const opt=await worker.fetch(new Request('https://w.dev/coach',{method:'OPTIONS'
   await call('/review/ack', { initData: me, id: pr.review.id }); assert.ok(!kv.has('r:42'));
   kv.set('u:42', JSON.stringify({ ...JSON.parse(kv.get('u:42')), lastReview: new Date().toISOString().slice(0, 10) }));
   assert.deepStrictEqual(await weeklyReviews(env), [], 'локальный разбор был недавно — пропуск');
+  // ответ тренера сохраняется по rid (waitUntil) и отдаётся только с тем же rid
+  globalThis.fetch = async () => new Response(JSON.stringify({ content: [{ type: 'text', text: 'Сохранённый ответ' }] }), { status: 200 });
+  const waits = [];
+  const r1 = await worker.fetch(new Request('https://w.dev/agent', { method: 'POST', body: JSON.stringify({ initData: me, rid: 'qabc123', messages: [{ role: 'user', content: 'вопрос' }] }) }), env, { waitUntil: p => waits.push(p) });
+  assert.strictEqual((await r1.json()).text, 'Сохранённый ответ'); assert.strictEqual(waits.length, 1); await Promise.all(waits);
+  assert.strictEqual((await call('/agent/result', { initData: me, rid: 'qabc123' }))[1].result.text, 'Сохранённый ответ');
+  assert.strictEqual((await call('/agent/result', { initData: me, rid: 'other' }))[1].result, null);
+  // еда: разбивка по компонентам, итог = сумма; уточнения и прошлая оценка уходят в модель; без thinking при 400
+  let fb = []; globalThis.fetch = async (url, o) => { const b = JSON.parse(o.body); fb.push(b);
+    if (b.thinking) return new Response(JSON.stringify({ error: { message: 'thinking not supported' } }), { status: 400 });
+    return new Response(JSON.stringify({ content: [{ type: 'text', text: '```json\n{"name":"Стейк с салатом","items":[{"name":"Стейк","grams":200,"kcal":540,"protein":50,"fat":37,"carbs_net":0},{"name":"Салат","grams":120,"kcal":40,"protein":1.5,"fat":3,"carbs_net":2.1}],"confidence":"medium","note":"масло 5 г","question":"Какая прожарка?"}\n```' }] }), { status: 200 }) };
+  const [fs1, fr1] = await call('/food', { initData: me, image: 'aGVsbG8=', hints: 'Тип питания: кето', prev: { name: 'Стейк', items: [] }, fixes: ['стейк 200 г', 'без соуса'] });
+  assert.strictEqual(fs1, 200); assert.strictEqual(fr1.kcal, 580); assert.strictEqual(fr1.grams, 320); assert.strictEqual(fr1.items.length, 2); assert.strictEqual(fr1.question, 'Какая прожарка?');
+  assert.ok(fb[0].thinking && !fb[1].thinking, 'повтор без thinking');
+  const ft = fb[1].messages[0].content.at(-1).text;
+  assert.ok(ft.includes('1. стейк 200 г') && ft.includes('2. без соуса') && ft.includes('Тип питания: кето') && ft.includes('предыдущая оценка'));
   delete env.DATA;
   console.log('agent endpoint: OK');
 }

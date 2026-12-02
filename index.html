@@ -85,6 +85,10 @@ summary div{display:grid}
 details[open] .chev{transform:rotate(225deg)}
 details.hs ul{list-style:none;margin:0;padding:0 16px 8px}
 details.hs li{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid var(--line);font-size:15px}
+details.mem{margin-top:12px}details.mem li{align-items:center}
+.fit{margin:0 0 12px}.fir{display:grid;grid-template-columns:minmax(0,1fr) 64px 62px 36px;gap:6px;align-items:center;margin-bottom:6px}
+.fir input{min-height:40px;padding:6px 8px;font-size:15px}.fir input[data-it=g]{text-align:center}.fir span{font-size:13px;color:var(--mute);text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.fq{border-left:3px solid var(--green)}
 details.hs li .mut{text-align:right}
 details.hs .srow{padding:0 16px 14px}
 .chips{display:flex;gap:8px;overflow-x:auto;padding:4px 0 10px;scrollbar-width:none}
@@ -263,10 +267,29 @@ const BASE=[
 ['crunch','Скручивания на блоке','legs','abs','obliques','Округляй спину, тяни рёбра к тазу.']];
 const EX={};
 BASE.forEach(([id,n,c,p,s,t])=>EX[id]={n,c,p:p.split(' ').filter(Boolean),s:s.split(' ').filter(Boolean),t});
-const SEEDF=[['Яйцо куриное',155,13,11,1],['Куриная грудка (сырая)',110,23,1.5,0],['Куриное бедро без кожи (сырое)',145,19,8,0],['Говяжий фарш 20%',254,17,20,0],['Лосось',208,20,13,0],['Бекон',400,14,38,1],['Сыр твёрдый',360,25,28,1],['Сливочное масло',717,1,81,0],['Оливковое масло',884,0,100,0],['Сливки 33%',322,2,33,3],['Авокадо',160,2,15,2],['Брокколи',34,3,0.4,4],['Огурец',15,0.7,0.1,3],['Протеин изолят',370,85,1,3]];
+// Справочник продуктов: [название, ккал, белок, жиры, чистые углеводы] на 100 г. Ориентировочные значения из общих таблиц состава (USDA, таблицы Скурихина), готовые блюда — средние по типичным рецептам.
+const FOODLIB=[
+['Яйцо куриное',143,12.6,9.5,0.7],['Яйцо варёное',155,12.6,10.6,1.1],['Яичница на масле',196,13.6,14.8,0.8],['Омлет',154,10.6,11.7,0.6],['Яичный белок',52,10.9,0.2,0.7],['Яичный желток',322,15.9,26.5,3.6],
+['Куриная грудка (сырая)',110,23,1.5,0],['Куриная грудка гриль/запечённая',165,31,3.6,0],['Куриное бедро без кожи (сырое)',145,19,8,0],['Куриное бедро с кожей запечённое',229,23,15,0],['Куриные крылья запечённые',290,27,19.5,0],['Куриная голень запечённая',216,27,11,0],['Курица гриль с кожей',239,27,14,0],['Куриная печень (сырая)',119,17,4.8,0.7],['Куриные сердечки (сырые)',153,16,10,0.7],
+['Индейка, грудка (сырая)',114,23.7,1.5,0],['Индейка, фарш',150,19,8,0],['Говядина постная (сырая)',158,21,8,0],['Стейк рибай (сырой)',291,17,24,0],['Стейк рибай жареный',310,25,23,0],['Говяжий фарш 20%',254,17,20,0],['Говяжий фарш 10%',176,20,10,0],['Говяжья печень (сырая)',135,20.4,3.6,3.9],
+['Свинина постная (сырая)',143,21,6,0],['Свиная шея (сырая)',343,13.5,32,0],['Свиная грудинка (сырая)',518,9.3,53,0],['Шашлык из свинины',300,20,24,1],['Баранина (сырая)',282,16.6,23.4,0],['Утка с кожей (сырая)',404,11.5,39,0],['Кролик (сырой)',136,20,5.6,0],
+['Бекон (сырой)',400,14,38,1],['Бекон жареный',541,37,42,1.4],['Ветчина',145,17,7,1.5],['Колбаса варёная',257,12.8,22.2,1.5],['Сервелат',461,24,40.5,0],['Салями',407,23,34,1.5],['Пепперони',504,19.3,46.3,1.2],['Сосиски',266,11,23.9,1.6],['Прошутто, хамон',250,26,16,0],['Свиные шкварки',544,61.3,31.3,0],['Сало',770,2.4,89,0],
+['Лосось (сырой)',208,20,13,0],['Лосось запечённый',206,22,12.4,0],['Лосось слабосолёный',195,22,12,0],['Форель (сырая)',141,20.8,6.2,0],['Скумбрия (сырая)',205,18.6,13.9,0],['Скумбрия горячего копчения',317,23.4,24.8,0],['Сельдь солёная',217,19.8,15.4,0],['Треска (сырая)',82,17.8,0.7,0],['Минтай (сырой)',72,15.9,0.9,0],['Тунец консервированный в собственном соку',116,25.5,0.8,0],['Тунец консервированный в масле',198,29,8.2,0],['Сардины в масле',208,24.6,11.5,0],['Шпроты в масле',363,17.4,32.4,0.4],['Печень трески (консервы)',613,4.2,65.7,1.2],['Икра красная',245,31.6,13.8,0],
+['Креветки варёные',99,24,0.3,0.2],['Кальмар (сырой)',92,15.6,1.4,3.1],['Мидии (сырые)',86,11.9,2.2,3.7],['Крабовые палочки',73,6,1,10],
+['Сыр твёрдый (Российский)',360,23,29,0],['Пармезан',392,35.8,25.8,3.2],['Моцарелла',300,22,22,2.2],['Чеддер',403,24.9,33.1,1.3],['Гауда',356,24.9,27.4,2.2],['Сыр с голубой плесенью',353,21.4,28.7,2.3],['Камамбер',300,19.8,24.3,0.5],['Сулугуни',286,20,22,0],['Брынза',260,17.9,20.1,0],['Фета',264,14.2,21.3,4.1],['Сливочный (творожный) сыр',342,5.9,34.2,4.1],['Маскарпоне',412,4.5,42,3],
+['Творог 5%',121,17.2,5,1.8],['Творог 9%',159,16.7,9,2],['Сметана 15%',162,2.6,15,3],['Сметана 20%',206,2.8,20,3.2],['Сливки 10%',118,3,10,4],['Сливки 33%',322,2,33,3],['Молоко 3,2%',60,2.9,3.2,4.7],['Молоко 1,5%',47,3,1.5,4.8],['Кефир 2,5%',53,2.9,2.5,4],['Йогурт греческий 2%',73,10,2,3.2],['Йогурт греческий 5%',97,9,5,3.8],
+['Сливочное масло',748,0.5,82.5,0.8],['Топлёное масло (гхи)',876,0.3,99.5,0],['Оливковое масло',884,0,100,0],['Подсолнечное масло',884,0,100,0],['Кокосовое масло',892,0,99,0],['Майонез 67%',624,2.8,67,2.6],['Песто',430,5,43,4],['Гуакамоле',157,2,14.7,2.2],['Кетчуп',101,1,0.1,25],['Горчица',60,3.7,3.3,1.8],['Соевый соус',53,8.1,0.6,4.1],
+['Миндаль',579,21.2,49.9,9.1],['Грецкий орех',654,15.2,65.2,7],['Фундук',628,15,60.8,7],['Макадамия',718,7.9,75.8,5.2],['Пекан',691,9.2,72,4.3],['Бразильский орех',659,14.3,67.1,4.2],['Кешью',553,18.2,43.9,26.9],['Арахис',567,25.8,49.2,7.6],['Арахисовая паста',588,25,50,14],['Фисташки',560,20.2,45.3,16.6],['Семена чиа',486,16.5,30.7,7.7],['Льняное семя',534,18.3,42.2,1.6],['Семечки подсолнуха',584,20.8,51.5,11.4],['Тыквенные семечки',559,30.2,49,4.7],['Кунжут',573,17.7,49.7,11.7],['Кокосовая стружка (без сахара)',660,6.9,64.5,7.4],
+['Брокколи',34,2.8,0.4,4],['Цветная капуста',25,1.9,0.3,3],['Капуста белокочанная',25,1.3,0.1,3.3],['Капуста квашеная',19,0.9,0.1,1.4],['Брюссельская капуста',43,3.4,0.3,5.2],['Шпинат',23,2.9,0.4,1.4],['Салат листовой',15,1.4,0.2,1.6],['Руккола',25,2.6,0.7,2.1],['Огурец',15,0.7,0.1,3.1],['Помидор',18,0.9,0.2,2.7],['Перец болгарский',31,1,0.3,3.9],['Кабачок',17,1.2,0.3,2.1],['Баклажан',25,1,0.2,2.9],['Шампиньоны',22,3.1,0.3,2.3],['Спаржа',20,2.2,0.1,1.8],['Стручковая фасоль',31,1.8,0.2,4.3],['Сельдерей (стебель)',16,0.7,0.2,1.4],['Редис',16,0.7,0.1,1.8],['Лук репчатый',40,1.1,0.1,7.6],['Зелёный лук',32,1.8,0.2,4.7],['Чеснок',149,6.4,0.5,31],['Петрушка, укроп',40,3,0.6,3.5],['Морковь',41,0.9,0.2,6.8],['Свёкла',43,1.6,0.2,6.8],['Тыква',26,1,0.1,6],['Зелёный горошек',81,5.4,0.4,9.4],['Маслины',115,0.8,10.7,3.1],['Оливки зелёные',145,1,15.3,0.5],['Авокадо',160,2,14.7,1.8],
+['Картофель варёный',87,1.9,0.1,18.3],['Картофельное пюре',113,1.9,4.2,15.5],['Картофель фри',312,3.4,15,37.6],['Рис белый варёный',130,2.7,0.3,27.8],['Рис бурый варёный',123,2.7,1,24],['Гречка варёная',92,3.4,0.6,17.2],['Овсянка на воде',71,2.5,1.5,10.3],['Макароны варёные',158,5.8,0.9,29],['Киноа варёная',120,4.4,1.9,18.5],['Булгур варёный',83,3.1,0.2,14.1],['Чечевица варёная',116,9,0.4,12.1],['Фасоль красная варёная',127,8.7,0.5,16.4],['Нут варёный',164,8.9,2.6,19.8],['Хлеб белый',265,9,3.2,46.3],['Хлеб ржаной',259,8.5,3.3,42.5],['Хлеб цельнозерновой',247,13,3.4,34],['Лаваш тонкий',277,9.1,1.1,55],
+['Клубника',32,0.7,0.3,5.7],['Малина',52,1.2,0.7,5.4],['Черника',57,0.7,0.3,12.1],['Ежевика',43,1.4,0.5,4.3],['Лимон',29,1.1,0.3,6.5],['Яблоко',52,0.3,0.2,11.4],['Груша',57,0.4,0.1,12.2],['Банан',89,1.1,0.3,20.2],['Апельсин',47,0.9,0.1,9.4],['Мандарин',53,0.8,0.3,11.5],['Киви',61,1.1,0.5,11.7],['Виноград',69,0.7,0.2,17.2],['Арбуз',30,0.6,0.2,7.2],
+['Протеин (изолят)',370,85,1,3],['Протеин (концентрат)',390,75,6,8],['Шоколад тёмный 70–85%',598,7.8,42.6,35],['Мороженое пломбир',232,3.2,15,20.8],['Сахар',399,0,0,99.8],['Мёд',304,0.3,0,82],
+['Кофе чёрный',2,0.3,0,0],['Капучино',40,2,2,3.1],['Апельсиновый сок',45,0.7,0.2,10.2],['Кола',42,0,0,10.6],['Пиво светлое',43,0.5,0,3.6],['Вино сухое',85,0.1,0,2.6],['Водка',231,0,0,0],
+['Борщ с мясом',57,3.8,2.9,3.5],['Солянка мясная',69,4.8,4.5,2.4],['Гуляш говяжий',145,13,9,3],['Плов',180,6.5,7,22],['Пельмени варёные',275,12,12.4,28],['Котлета говяжья жареная',230,16,15,8],['Котлета куриная',210,18,12,7],['Сырники',230,13,11.5,19],['Блины на молоке',233,6.1,12.3,26],['Салат оливье',198,5.5,16.5,6.8],['Сельдь под шубой',192,6,16,6],['Салат Цезарь с курицей',180,11,12.5,6],['Греческий салат',130,3,11.5,3.5],['Шаурма',215,10,11,19],['Пицца Маргарита',266,11.4,9.7,31],['Бургер с говядиной',250,13,11,23.5],['Ролл Филадельфия',142,6.5,4.5,18.5]];
+const LIB=FOODLIB.map((f,i)=>({id:'L'+i,n:f[0],kcal:f[1],p:f[2],f:f[3],c:f[4],lib:1}));
 const DEF={"program": [{"id": "chest", "name": "Грудь и плечи", "items": [{"ex": "c_chestpress", "sets": 5, "reps": "6–10"}, {"ex": "c_arnold", "sets": 5, "reps": "10"}, {"ex": "c_pecdeck", "sets": 5, "reps": "10–12"}, {"ex": "c_uprow", "sets": 5, "reps": "10"}, {"ex": "c_ohdb", "sets": 5, "reps": "8–10"}, {"ex": "c_preachrev", "sets": 5, "reps": "10"}, {"ex": "c_preach", "sets": 5, "reps": "10"}]}, {"id": "legs", "name": "Ноги", "items": [{"ex": "squat", "sets": 4, "reps": "6–10"}, {"ex": "rdl", "sets": 4, "reps": "8–10"}, {"ex": "legext", "sets": 4, "reps": "10"}, {"ex": "c_seatcurl", "sets": 4, "reps": "10"}, {"ex": "legpress", "sets": 4, "reps": "8–10"}]}, {"id": "back", "name": "Спина", "items": [{"ex": "latpd", "sets": 5, "reps": "10"}, {"ex": "c_rowneutral", "sets": 5, "reps": "10"}, {"ex": "c_rowiso", "sets": 5, "reps": "10"}, {"ex": "c_reardelt", "sets": 5, "reps": "10"}, {"ex": "shrug", "sets": 5, "reps": "10–12"}, {"ex": "facepull", "sets": 5, "reps": "10"}]}], "custom": [{"id": "c_chestpress", "n": "Жим от груди сидя в тренажёре", "c": "push", "p": ["chest"], "s": ["shoulders", "triceps"], "t": "Лопатки прижаты к спинке, ручки на уровне середины груди, без полного выпрямления локтей."}, {"id": "c_arnold", "n": "Жим Арнольда сидя с гантелями", "c": "push", "p": ["shoulders"], "s": ["triceps"], "t": "Внизу ладони к себе, по ходу вверх разворачивай кисти наружу."}, {"id": "c_pecdeck", "n": "Пек-дек (бабочка)", "c": "push", "p": ["chest"], "s": ["shoulders"], "t": "Локти чуть согнуты, своди по дуге, пауза в сведении."}, {"id": "c_uprow", "n": "Тяга штанги к подбородку", "c": "push", "p": ["shoulders", "traps"], "s": ["biceps"], "t": "Хват шире плеч, локти ведут движение, тяни до низа груди."}, {"id": "c_ohdb", "n": "Разгибание рук из-за головы с гантелями", "c": "push", "p": ["triceps"], "s": [], "t": "Локти смотрят вперёд и не разъезжаются, глубокая растяжка внизу."}, {"id": "c_preachrev", "n": "Сгибание на скамье Скотта обратным хватом с EZ-грифом", "c": "pull", "p": ["biceps", "forearms"], "s": [], "t": "Хват сверху, запястья ровные, опускай под контролем."}, {"id": "c_preach", "n": "Сгибание на скамье Скотта с EZ-грифом", "c": "pull", "p": ["biceps"], "s": ["forearms"], "t": "Не выпрямляй локоть в замок внизу, без отрыва трицепса от подушки."}, {"id": "c_seatcurl", "n": "Сгибание ног сидя в тренажёре", "c": "legs", "p": ["hamstrings"], "s": ["calves"], "t": "Валик над пятками, таз прижат, пауза в сгибании."}, {"id": "c_rowneutral", "n": "Тяга сидя в тренажёре (нейтральный хват)", "c": "pull", "p": ["lats", "traps"], "s": ["biceps"], "t": "Грудь в упор, тяни локти назад вдоль корпуса, своди лопатки."}, {"id": "c_rowiso", "n": "Горизонтальная тяга в тренажёре с независимыми ручками", "c": "pull", "p": ["lats", "traps"], "s": ["biceps", "shoulders"], "t": "Работай каждой рукой ровно, без рывка корпусом."}, {"id": "c_reardelt", "n": "Обратные разводки на наклонной скамье с гантелями", "c": "pull", "p": ["shoulders"], "s": ["traps"], "t": "Грудью на скамье, разводи локтями в стороны, лопатки не своди."}], "anchor": {"date": "2026-11-30", "day": "back", "block": 6}};
 const DEFAULT_API='https://ppl-coach.ju-tsu.workers.dev';
-const defaults=()=>({v:2,settings:{rest:120,days:6,api:DEFAULT_API,goals:{kcal:2200,p:160,f:150,c:25}},program:JSON.parse(JSON.stringify(DEF.program)),custom:JSON.parse(JSON.stringify(DEF.custom)),anchor:DEF.anchor,profile:{},weights:{},foods:SEEDF.map((f,i)=>({id:'sf'+i,n:f[0],kcal:f[1],p:f[2],f:f[3],c:f[4],seed:1}))});
+const defaults=()=>({v:2,settings:{rest:120,days:6,api:DEFAULT_API,goals:{kcal:2200,p:160,f:150,c:25}},program:JSON.parse(JSON.stringify(DEF.program)),custom:JSON.parse(JSON.stringify(DEF.custom)),anchor:DEF.anchor,profile:{},weights:{},foods:[]});
 
 /* ============ хранилище: Telegram CloudStorage (≤4096 символов на ключ) ============ */
 const CS=tgv('6.9')?tg.CloudStorage:null;
@@ -313,7 +336,7 @@ async function salvageBlob(name,keys,ok){
 let coreBroken=false;
 async function delBlob(name){const v=await cs.get(name);await cs.del([name,...blobKeys(name,v)])}
 const timers={},pending={};
-const later=(k,fn,ms=800)=>{clearTimeout(timers[k]);pending[k]=fn;timers[k]=setTimeout(()=>{delete pending[k];fn()},ms);if(/^(core|h\d|f\d)/.test(k))try{syncSoon()}catch(e){}};
+const later=(k,fn,ms=800)=>{clearTimeout(timers[k]);if(document.visibilityState==='hidden'&&k!=='sync'){delete pending[k];try{fn()}catch(e){}return}pending[k]=fn;timers[k]=setTimeout(()=>{delete pending[k];fn()},ms);if(/^(core|h\d|f\d)/.test(k))try{syncSoon()}catch(e){}};
 // Приложение сворачивают/закрывают — сохраняем отложенное сразу.
 const flush=()=>{for(const k of Object.keys(pending)){clearTimeout(timers[k]);const fn=pending[k];delete pending[k];try{fn()}catch(e){}}};
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')flush()});
@@ -404,29 +427,11 @@ function vCoach(){
   <p class="cout" id="cout"${coachAns?'':' hidden'}></p></section>`;
 }
 function foodSum(dk){return (meals[dk]||[]).reduce((a,e)=>({kcal:a.kcal+(+e.kcal||0),p:a.p+(+e.p||0),f:a.f+(+e.f||0),c:a.c+(+e.c||0)}),{kcal:0,p:0,f:0,c:0})}
-function coachCtx(q){
-  const c=coach(),t=coachText(c),G=state.settings.goals,td=foodSum(dkey(Date.now()));
-  const wk=[...Array(7)].map((_,i)=>foodSum(addD(dkey(Date.now()),-i))).filter(s=>s.kcal>0);
-  const avg=k=>wk.length?Math.round(wk.reduce((a,s)=>a+s[k],0)/wk.length):0;
-  const prog=state.program.map((d,i)=>`День ${i+1} ${d.name}: `+d.items.map(x=>`${EX[x.ex]?.n||x.ex} ${x.sets}×${x.reps}`).join('; ')).join('\n');
-  const hist=history.slice(0,9).map(h=>`${dkey(h.start)} ${h.name}: `+h.ex.map(x=>`${EX[x.ex]?.n||x.ex} `+x.sets.map(s=>(s.w?fmtW(s.w)+'кг×':'')+s.r).join(', ')).join('; ')).join('\n')||'Записей пока нет.';
-  return `Ты — персональный тренер по бодибилдингу и питанию. Отвечай по-русски, коротко (до 140 слов), конкретно, без заголовков и таблиц.${profLine()} Для силовых используй двойную прогрессию: добил верх диапазона повторов во всех подходах — добавь вес. Не ставь медицинских диагнозов; при боли советуй врача.
-Сегодня: ${new Date().toLocaleDateString('ru-RU',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}.
-Схема: PPL, ${c.per} тренировок подряд, затем 1 день отдыха; после отдыха блок начинается с Дня 1.
-Расписание по трекеру: ${t.h}. ${t.p}
-Цели питания в день: ${G.kcal} ккал, белок ${G.p} г, жиры ${G.f} г, чистые углеводы ≤${G.c} г.
-Съедено сегодня: ${Math.round(td.kcal)} ккал, Б ${Math.round(td.p)}, Ж ${Math.round(td.f)}, У ${Math.round(td.c)}.
-Среднее за 7 дней (дни с записями: ${wk.length}): ${avg('kcal')} ккал, Б ${avg('p')}, Ж ${avg('f')}, У ${avg('c')}.
-Программа:
-${prog}
-Последние тренировки:
-${hist}
-Вопрос: ${q||'Что мне тренировать сегодня и на что сделать упор?'}`;
-}
-
 /* ============ ИИ-тренер (агент): цель → профиль, питание, программа ============ */
-let chat=[],agentBusy=false;
-const saveChat=()=>later('chat',()=>putBlob('chat',chat.slice(-40)));
+let chat=[],agentBusy=false,chatBad=false;
+const CHAT_KEEP=80,CHAT_SEND=40;
+// Переписка не прочиталась из облака — не перезаписываем её, пока приложение не перезапустят.
+const saveChat=()=>{if(chatBad)return;later('chat',()=>putBlob('chat',chat.slice(-CHAT_KEEP)).catch(()=>{}))};
 const PF={goal:'Цель',goal_type:'Тип цели',target_weight_kg:'Целевой вес, кг',deadline:'Срок',sex:'Пол',age:'Возраст',height_cm:'Рост, см',weight_kg:'Вес, кг',experience:'Опыт',sessions_per_week:'Тренировок в неделю',diet:'Питание',activity:'Активность',limitations:'Ограничения'};
 const GT={fat_loss:'похудение',muscle_gain:'набор массы',recomposition:'рекомпозиция',strength:'сила',maintenance:'поддержание',health:'здоровье'};
 const pfv=(k,v)=>k==='goal_type'?GT[v]||v:k==='sex'?(v==='m'?'мужской':v==='f'?'женский':v):v;
@@ -442,11 +447,12 @@ function logWeightUI(){const el=$('#wkg');if(!el||!el.value.trim())return;try{se
 
 const COMP=[['body_fat_pct',2,70,'жир','%'],['muscle_kg',10,150,'мышцы',' кг'],['water_pct',20,80,'вода','%'],['visceral_fat',1,60,'висц. жир',''],['bone_kg',0.5,10,'кости',' кг'],['bmr_kcal',600,5000,'BMR',' ккал']];
 const compTxt=c=>COMP.filter(x=>c&&c[x[0]]!=null).map(x=>`${x[3]} ${c[x[0]]}${x[4]}`).join(', ');
-const AUTO={update_profile:1,log_weight:1}; // фиксируют сказанное атлетом — применяются сразу
+const AUTO={update_profile:1,log_weight:1,remember:1}; // фиксируют сказанное атлетом — применяются сразу
 function actSum(a){const i=a.input||{};switch(a.name){
   case 'update_profile':return 'профиль: '+Object.entries(i).map(([k,v])=>PF[k]?PF[k].toLowerCase()+' — '+pfv(k,v):'').filter(Boolean).join('; ');
   case 'set_nutrition_goals':return `питание: ${i.kcal} ккал, Б ${i.protein_g}, Ж ${i.fat_g}, У ${i.carbs_net_g}`;
   case 'set_program':return 'программа: '+(i.days||[]).map(d=>`${d.name} (${(d.items||[]).length} упр.)`).join(', ')+(i.sessions_before_rest?`; ${i.sessions_before_rest} подряд → отдых`:'');
+  case 'remember':return 'память: '+[...(i.facts||[]).map(String),...(i.forget||[]).map(f=>'забыть «'+f+'»')].join('; ');
   case 'log_weight':return `вес ${i.kg} кг${i.date?' за '+i.date:''}${compTxt(i)?' ('+compTxt(i)+')':''}`}return a.name}
 const clampI=(v,a,b)=>{v=Math.round(num(v));if(!(v>=a&&v<=b))throw new Error('Значение вне диапазона: '+v);return v};
 function applyAct(a){const i=a.input||{};
@@ -456,6 +462,9 @@ function applyAct(a){const i=a.input||{};
     state.comp=state.comp||{};a.prevW={date:d,kg:state.weights[d],comp:state.comp[d]};setWeight(i.kg,d);
     const c={};for(const [k,lo,hi] of COMP)if(i[k]!=null){const v=num(i[k]);if(v>=lo&&v<=hi)c[k]=Math.round(v*10)/10}
     if(Object.keys(c).length){state.comp[d]={...(state.comp[d]||{}),...c};const ks=Object.keys(state.comp).sort();if(ks.length>200)delete state.comp[ks[0]];saveCore()}}
+  else if(a.name==='remember'){const M0=state.memory||[],fg=(i.forget||[]).map(x=>String(x).trim());a.prev=M0.slice();
+    const add=(i.facts||[]).map(x=>String(x).trim().slice(0,200)).filter(x=>x&&!M0.some(m=>m.t===x));
+    state.memory=[...M0.filter(m=>!fg.includes(m.t)),...add.map(t=>({d:dkey(Date.now()),t}))].slice(-60);saveCore()}
   else if(a.name==='set_nutrition_goals'){const g={kcal:clampI(i.kcal,800,6000),p:clampI(i.protein_g,0,500),f:clampI(i.fat_g,0,400),c:clampI(i.carbs_net_g,0,800)};
     a.prev={...state.settings.goals};state.settings.goals=g;saveCore()}
   else if(a.name==='set_program'){
@@ -476,6 +485,7 @@ function applyAct(a){const i=a.input||{};
   a.st='ok';delete a.err}
 function undoAct(a){
   if(a.name==='update_profile')state.profile=a.prev||{};
+  else if(a.name==='remember')state.memory=a.prev||[];
   else if(a.name==='log_weight'){const p=a.prevW||{};if(p.date){if(p.kg)state.weights[p.date]=p.kg;else delete state.weights[p.date];if(state.comp){if(p.comp)state.comp[p.date]=p.comp;else delete state.comp[p.date]}}}
   else if(a.name==='set_nutrition_goals')state.settings.goals=a.prev;
   else if(a.name==='set_program'){state.program=a.prev.program;state.custom=a.prev.custom;state.settings.days=a.prev.days;addCustom()}
@@ -496,6 +506,8 @@ function agentCtx(){
   return `Сегодня: ${today} (${new Date().toLocaleDateString('ru-RU',{weekday:'long'})}).
 Профиль:
 ${prof}
+Память тренера (важное из прошлых разговоров):
+${(state.memory||[]).length?state.memory.map(m=>`- ${m.d}: ${m.t}`).join('\n'):'пока пусто'}
 ${state.comp&&Object.keys(state.comp).length?'Состав тела (умные весы): '+Object.keys(state.comp).sort().slice(-6).map(d=>d.slice(5)+' '+compTxt(state.comp[d])).join(' | ')+'\n':''}Вес: последние записи — ${W.length?W.slice(-14).map(([d,v])=>d.slice(5)+' '+v).join(', '):'нет записей'}. Среднее за 7 дней ${f1(w7)}, за предыдущие 7 дней ${f1(w14)}, 4 недели назад ${f1(w28)}.
 Цели питания сейчас: ${G.kcal} ккал, белок ${G.p} г, жиры ${G.f} г, чистые углеводы ${G.c} г.
 Питание: сегодня ${Math.round(td.kcal)} ккал (Б ${Math.round(td.p)}); за 7 дней — ${nut(7)}; за 28 дней — ${nut(28)}.
@@ -559,7 +571,7 @@ function takeReply(r,review,date){
     navMarks();if(view()!=='agent')toast(acts.some(a=>a.auto&&a.st==='ok')?'Тренер провёл недельный разбор и скорректировал план':'Тренер провёл недельный разбор')}
 }
 const chatMsgs=()=>{const st={ok:'применено',no:'отклонено',undo:'отменено атлетом',err:'не применилось',new:'ждёт решения атлета'};
-  return chat.filter(m=>!m.err).slice(-30).map(m=>({role:m.r==='u'?'user':'assistant',content:(m.att?`[вложение: ${m.att.name}] `:'')+(m.t||'')+(m.acts&&m.acts.length?'\n'+m.acts.map(a=>`[${st[a.st]||a.st}: ${actSum(a)}]`).join('\n'):'')}))};
+  return chat.filter(m=>!m.err).slice(-CHAT_SEND).map(m=>({role:m.r==='u'?'user':'assistant',content:(m.att?`[вложение: ${m.att.name}] `:'')+(m.t||'')+(m.acts&&m.acts.length?'\n'+m.acts.map(a=>`[${st[a.st]||a.st}: ${actSum(a)}]`).join('\n'):'')}))};
 
 /* ---- фоновый разбор на сервере: снимок данных → воркер (KV), раз в неделю cron, итог — сообщением от бота ---- */
 let syncOff=false;
@@ -589,23 +601,37 @@ async function pickAtt(f){
 const attChip=()=>agentAtt?`<div class="att">${agentAtt.thumb?`<img src="${agentAtt.thumb}" alt="">`:ic('file-text',20)}<span>${esc(agentAtt.name)}</span><button class="icon" data-act="attrm" aria-label="Убрать вложение">×</button></div>`:'';
 
 async function agentSend(text,opt={}){
-  text=String(text||'').trim();const att=opt.review?null:agentAtt;if(!text&&att)text='Посмотри вложение';if(agentBusy||!text)return;
-  if(!state.settings.api){toast('Сначала подключи ИИ-сервер в настройках');location.hash='settings';return}
+  text=String(text||'').trim();const att=opt.review?null:agentAtt;if(!text&&att)text='Посмотри вложение';if(agentBusy||!text)return null;
+  if(!state.settings.api){toast('Сначала подключи ИИ-сервер в настройках');location.hash='settings';return null}
   if(opt.review){state.review={...(state.review||{}),tried:Date.now()};saveCore()}
-  chat.push({r:'u',t:text.slice(0,4000),ts:Date.now(),...(opt.review?{auto:1}:{}),...(att?{att:{name:att.name,kind:att.kind}}:{})});agentBusy=true;agentAtt=null;saveChat();if(view()==='agent'){render();chatBottom()}
+  const rid='q'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+  const um={r:'u',t:text.slice(0,4000),ts:Date.now(),rid,pend:1,...(opt.review?{auto:1}:{}),...(opt.home?{home:1}:{}),...(att?{att:{name:att.name,kind:att.kind}}:{})};
+  chat.push(um);agentBusy=true;agentAtt=null;saveChat();if(view()==='agent'){render();chatBottom()}
+  let out=null;
   try{
-    const msgs=chatMsgs();
-    const r=await api('/agent',{messages:msgs,context:agentCtx(),...(opt.review?{mode:'review'}:{}),...(att?{attachment:{kind:att.kind,name:att.name,media_type:att.media_type,data:att.data}}:{})});
-    takeReply(r,opt.review);
-  }catch(er){chat.push({r:'a',t:'Ошибка: '+er.message,ts:Date.now(),err:1})}
+    const r=await api('/agent',{rid,messages:chatMsgs(),context:agentCtx(),...(opt.review?{mode:'review'}:{}),...(att?{attachment:{kind:att.kind,name:att.name,media_type:att.media_type,data:att.data}}:{})});
+    if(um.pend){delete um.pend;takeReply(r,opt.review)}out=r;
+  }catch(er){if(um.pend)chat.push({r:'a',t:'Ошибка: '+er.message,ts:Date.now(),err:1})}
   agentBusy=false;saveChat();if(view()==='agent'){render();chatBottom()}
+  return out;
 }
+// Ответ не дошёл (приложение закрыли или свернули, пока тренер отвечал) — забираем его с сервера.
+async function recoverReply(){
+  let k=chat.length-1;while(k>=0&&chat[k].err)k--;const um=chat[k];
+  if(agentBusy||!um||um.r!=='u'||!um.pend||!um.rid||!state.settings.api)return;
+  try{const {result:r}=await api('/agent/result',{rid:um.rid});
+    if(r&&um.pend){chat.splice(k+1);delete um.pend;takeReply(r,!!um.auto);saveChat();if(view()==='agent'){render();chatBottom()}else if(um.home){coachAns=r.text||'';if(view()==='program')render()}}
+    else if(!r&&Date.now()-um.ts>10*6e4){delete um.pend;if(!chat[k+1])chat.push({r:'a',t:'Ответ не пришёл: приложение закрылось, пока тренер отвечал. Повтори вопрос.',ts:Date.now(),err:1});saveChat();if(view()==='agent')render()}
+  }catch(e){}
+}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&state)setTimeout(recoverReply,800)});
 const chatBottom=()=>{try{window.scrollTo(0,document.documentElement.scrollHeight||document.body.scrollHeight)}catch(e){}};
 const md=t=>esc(t).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/^#{1,4} ?(.*)$/gm,'<b>$1</b>');
 function actCard(a,k,j){const i=a.input||{};let title='',body='';
   if(a.name==='set_nutrition_goals'){title=a.auto?'Питание скорректировано':'Новые цели питания';body=`<p>${i.kcal} ккал · белок ${i.protein_g} г · жиры ${i.fat_g} г · чистые углеводы ${i.carbs_net_g} г</p>${i.reason?`<p>${esc(i.reason)}</p>`:''}`}
   else if(a.name==='set_program'){title=a.auto?'Программа на следующий цикл':'Новая программа';body=`<ul>${(i.days||[]).map(d=>`<li><b style="color:var(--ink)">${esc(d.name)}</b>: ${(d.items||[]).map(x=>{const nx=(i.new_exercises||[]).find(n=>n.id===x.ex);return esc((EX[x.ex]?.n||nx?.name||x.ex)+' '+x.sets+'×'+x.reps+(x.weight_kg?' · '+x.weight_kg+' кг':''))}).join(', ')}</li>`).join('')}</ul>${i.sessions_before_rest?`<p>${i.sessions_before_rest} тренировок подряд → день отдыха</p>`:''}${i.reason?`<p>${esc(i.reason)}</p>`:''}`}
   else if(a.name==='update_profile'){title='Профиль обновлён';body=`<p>${esc(actSum(a).replace(/^профиль: /,''))}</p>`}
+  else if(a.name==='remember'){title='Тренер запомнил';body=`<p>${esc(actSum(a).replace(/^память: /,''))}</p>`}
   else if(a.name==='log_weight'){title='Вес записан';body=`<p>${esc(i.kg)} кг${i.date?' · '+esc(ddm(i.date)):''}${compTxt(i)?' · '+esc(compTxt(i)):''}</p>`}
   const at=`data-i="${k}" data-j="${j}"`;
   const foot=a.st==='new'?`<div class="srow"><button class="go" data-act="aok" ${at}>Применить</button><button class="ghost sm" data-act="ano" ${at}>Отклонить</button></div>`
@@ -618,6 +644,8 @@ function vAgent(){
   return `<header class="ph"><h1>ИИ-тренер</h1><p class="sub">${P.goal?'Цель: '+esc(P.goal)+(state.review&&state.review.last?' · следующий разбор '+ddm(addD(state.review.last,7)):' · разбор недели — после первой тренировки'):'Расскажи о своей цели — тренер составит программу и питание и будет их корректировать'}</p></header>
   <section class="card agw"><div><b>${lw?esc(lw[1])+' кг':'—'}</b><span class="sub">${lw?'вес · '+ddm(lw[0])+(state.comp&&state.comp[lw[0]]&&state.comp[lw[0]].body_fat_pct!=null?' · жир '+state.comp[lw[0]].body_fat_pct+'%':'')+(dW!=null?` · за неделю ${dW>0?'+':''}${dW.toFixed(1)} кг`:''):'вес ещё не записан'}</span></div><input id="wkg" inputmode="decimal" enterkeyhint="done" placeholder="кг" aria-label="Вес сегодня, кг"><button class="ghost sm" data-act="wlog">Записать</button></section>
   ${!state.settings.api?`<p class="note">Тренеру нужен ИИ-сервер: шестерёнка → «ИИ-сервер».</p>`:''}
+  ${chatBad?`<p class="note">Переписка не загрузилась из облака Telegram — новые сообщения сейчас не сохраняются, чтобы не затереть старые. Перезапусти приложение.</p>`:''}
+  ${(state.memory||[]).length?`<details class="hs mem"><summary><div><b>Память тренера</b><span class="mut">${state.memory.length} ${plural(state.memory.length,'факт','факта','фактов')} — помнит и после «Нового разговора»</span></div><span class="chev"></span></summary><ul>${state.memory.map((m,k)=>`<li><span>${esc(m.t)}</span><button class="icon" data-act="memdel" data-i="${k}" aria-label="Забыть">×</button></li>`).join('')}</ul></details>`:''}
   ${chat.length?'':`<div class="srow">${starters.map(q=>`<button class="ghost sm" data-act="aq" data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div>`}
   <div class="chat" id="chat">${chat.map((m,k)=>`<div class="msg ${m.r}">${m.att?`<span class="matt">${ic(m.att.kind==='image'?'paperclip':'file-text',15)}${esc(m.att.name)}</span>`:''}${m.auto?'<b>Еженедельный разбор</b>':m.r==='a'?md(m.t):esc(m.t)}${(m.acts||[]).map((a,j)=>actCard(a,k,j)).join('')}</div>`).join('')}${agentBusy?'<div class="msg a busy">Тренер думает…</div>':''}</div>
   ${chat.length?`<div class="srow"><button class="ghost sm" data-act="areview">Разбор недели</button><button class="ghost sm" data-act="anew">Новый разговор</button></div>`:''}
@@ -673,31 +701,65 @@ const mealTm=e=>e.tm||(e.t?hhmm(e.t):'');
 const tmDef=()=>foodDay===dkey(Date.now())?hhmm(Date.now()):'';
 const tmField=v=>`<label class="fl">Время приёма пищи<input id="etm" type="time" required value="${esc(v)}"></label>`;
 const readTm=()=>{const v=($('#etm')||{}).value||'';if(!/^\d\d:\d\d$/.test(v)){toast('Укажи время приёма пищи');const el=$('#etm');el&&el.focus();return null}return v};
-const entryForm=(e,note)=>`<div class="ph2"><h2>${e.id?'Запись':'Новая запись'}</h2><button class="icon" data-act="close" aria-label="Закрыть">×</button></div>
-${note?`<p class="note">${esc(note)}</p>`:''}
-${tmField(e.id?mealTm(e):tmDef())}
+// Состав блюда (от ИИ): граммы по компонентам → итог пересчитывается; уточнение текстом → ИИ пересчитывает с учётом всей истории правок.
+let fItems=[],fx=null;
+const itemsFrom=L=>(L||[]).slice(0,15).map(x=>{const g=+x.g||+x.grams||0,o={n:String(x.n||x.name||'компонент'),g,kcal:+x.kcal||0,p:+x.p||+x.protein||0,f:+x.f||+x.fat||0,c:+x.c||+x.carbs_net||0};o.k=g>0?{kcal:o.kcal/g,p:o.p/g,f:o.f/g,c:o.c/g}:null;return o});
+const fitRows=()=>fItems.map((x,k)=>`<div class="fir"><input data-it="n" data-k="${k}" value="${esc(x.n)}" aria-label="Компонент"><input data-it="g" data-k="${k}" inputmode="decimal" value="${x.g?Math.round(x.g):''}" aria-label="Граммы"><span id="fik${k}">${Math.round(x.kcal)} ккал</span><button class="icon" data-act="fitrm" data-k="${k}" aria-label="Убрать компонент">×</button></div>`).join('');
+function fitTotals(skipG){const S=fItems.reduce((a,x)=>({g:a.g+x.g,kcal:a.kcal+x.kcal,p:a.p+x.p,f:a.f+x.f,c:a.c+x.c}),{g:0,kcal:0,p:0,f:0,c:0});
+  const set=(id,v)=>{const el=$(id);if(el)el.value=v};if(!skipG)set('#eg',S.g?Math.round(S.g):'');set('#ek',Math.round(S.kcal));set('#ep',r1(S.p));set('#ef',r1(S.f));set('#ec',r1(S.c))}
+function fitGrams(x,g){x.g=g;if(x.k){x.kcal=x.k.kcal*g;x.p=x.k.p*g;x.f=x.k.f*g;x.c=x.k.c*g}}
+const entryForm=(e,note,q)=>{fItems=itemsFrom(e.items);return `<div class="ph2"><h2>${e.id?'Запись':'Новая запись'}</h2><button class="icon" data-act="close" aria-label="Закрыть">×</button></div>
+${note?`<p class="note">${esc(note)}</p>`:''}${q?`<p class="note fq">Вопрос ИИ: ${esc(q)} — ответь в поле «Уточнить» ниже.</p>`:''}
+${tmField(e.tm||(e.id?mealTm(e):tmDef()))}
 <label class="fl">Что съел<input id="en" value="${esc(e.n||'')}" placeholder="Например, омлет из 3 яиц"></label>
 <div class="g4"><label class="fl">Граммы<input id="eg" inputmode="decimal" value="${esc(e.g||'')}"></label><label class="fl">Ккал<input id="ek" inputmode="decimal" value="${esc(e.kcal!=null?Math.round(e.kcal):'')}"></label><label class="fl">Белки<input id="ep" inputmode="decimal" value="${esc(e.p!=null?r1(e.p):'')}"></label><label class="fl">Жиры<input id="ef" inputmode="decimal" value="${esc(e.f!=null?r1(e.f):'')}"></label></div>
 <div class="g4"><label class="fl">Чист. угл.<input id="ec" inputmode="decimal" value="${esc(e.c!=null?r1(e.c):'')}"></label></div>
+${fItems.length?`<div class="fit"><p class="gh">Состав — поправь граммы, итог пересчитается</p><div id="fitl">${fitRows()}</div></div>`:''}
+${fItems.length||fx?`<label class="fl">Уточнить у ИИ<div class="aq" style="margin:0"><input id="ffix" placeholder="Масла не было · курицы 200 г · добавь соус" autocomplete="off" enterkeyhint="send"><button class="ghost sm" data-act="ffix">Пересчитать</button></div></label>`:''}
 ${e.id?'':'<label class="chkl"><input type="checkbox" id="esv"> Сохранить в «Мои продукты» (пересчитаю на 100 г)</label>'}
-<button class="go" data-act="fsave"${e.id?` data-id="${esc(e.id)}"`:''}>${e.id?'Сохранить':'Записать'}</button>`;
-const prodList=q=>{q=(q||'').trim().toLowerCase();const L=state.foods.filter(f=>!q||f.n.toLowerCase().includes(q));return L.map(f=>`<button class="pi" data-act="fpick" data-id="${esc(f.id)}"><b>${esc(f.n)}</b><span class="mut">на 100 г: ${Math.round(f.kcal)} ккал · Б ${r1(f.p)} · Ж ${r1(f.f)} · У ${r1(f.c)}${f.seed?' · примерно':''}</span></button>`).join('')||'<p class="empty">Не нашлось</p>'};
-const prodHTML=()=>`<div class="ph2"><h2>Мои продукты</h2><button class="icon" data-act="close" aria-label="Закрыть">×</button></div><input id="fq" placeholder="Поиск" autocomplete="off"><div id="flist">${prodList('')}</div>`;
-function gramsHTML(f){return `<div class="ph2"><h2>${esc(f.n)}</h2><button class="icon" data-act="close" aria-label="Закрыть">×</button></div>${tmField(tmDef())}<label class="fl">Сколько грамм<input id="fg" inputmode="decimal" value="100" data-id="${esc(f.id)}"></label><p class="note" id="fgres"></p><div class="fin"><button class="go" data-act="faddg" data-id="${esc(f.id)}">Записать</button><button class="ghost danger" data-act="fprodDel" data-id="${esc(f.id)}">Удалить продукт</button></div>`}
+<button class="go" data-act="fsave"${e.id?` data-id="${esc(e.id)}"`:''}>${e.id?'Сохранить':'Записать'}</button>`};
+const foodById=id=>(state.foods||[]).find(f=>f.id===id)||LIB.find(f=>f.id===id);
+const prodList=q=>{q=(q||'').trim().toLowerCase().replace(/ё/g,'е');const m=f=>!q||q.split(/\s+/).every(w=>f.n.toLowerCase().replace(/ё/g,'е').includes(w));
+  const row=f=>`<button class="pi" data-act="fpick" data-id="${esc(f.id)}"><b>${esc(f.n)}</b><span class="mut">на 100 г: ${Math.round(f.kcal)} ккал · Б ${r1(f.p)} · Ж ${r1(f.f)} · У ${r1(f.c)}</span></button>`;
+  const own=(state.foods||[]).filter(f=>!f.seed&&m(f)),lib=LIB.filter(m);
+  return (own.length?`<p class="gh">Мои продукты · ${own.length}</p>`+own.map(row).join(''):'')+(lib.length?`<p class="gh">Справочник · ${lib.length} · ориентировочные значения</p>`+lib.map(row).join(''):'')||'<p class="empty">Не нашлось. Добавь вручную и отметь «Сохранить в Мои продукты»</p>'};
+const prodHTML=()=>`<div class="ph2"><h2>Продукты</h2><button class="icon" data-act="close" aria-label="Закрыть">×</button></div><input id="fq" placeholder="Поиск: курица, сыр, авокадо…" autocomplete="off"><div id="flist">${prodList('')}</div>`;
+function gramsHTML(f){return `<div class="ph2"><h2>${esc(f.n)}</h2><button class="icon" data-act="close" aria-label="Закрыть">×</button></div>${tmField(tmDef())}<label class="fl">Сколько грамм<input id="fg" inputmode="decimal" value="100" data-id="${esc(f.id)}"></label><p class="note" id="fgres"></p><div class="fin"><button class="go" data-act="faddg" data-id="${esc(f.id)}">Записать</button>${f.lib?'':`<button class="ghost danger" data-act="fprodDel" data-id="${esc(f.id)}">Удалить продукт</button>`}</div>`}
 const gcalc=(f,g)=>({n:f.n,g,kcal:f.kcal*g/100,p:f.p*g/100,f:f.f*g/100,c:f.c*g/100});
 const sortMeals=L=>L.sort((a,b)=>mealTm(a)<mealTm(b)?-1:mealTm(a)>mealTm(b)?1:0);
-function addEntry(e){const L=(meals[foodDay]=meals[foodDay]||[]);L.push({id:'e'+Date.now(),t:Date.now(),tm:e.tm,n:e.n,g:+e.g||0,kcal:+e.kcal||0,p:+e.p||0,f:+e.f||0,c:+e.c||0});sortMeals(L);saveFood(foodDay);hap('n','success')}
+function addEntry(e){const L=(meals[foodDay]=meals[foodDay]||[]);L.push({id:'e'+Date.now(),t:Date.now(),tm:e.tm,n:e.n,g:+e.g||0,kcal:+e.kcal||0,p:+e.p||0,f:+e.f||0,c:+e.c||0,...(e.items&&e.items.length?{items:e.items}:{})});sortMeals(L);saveFood(foodDay);hap('n','success')}
 async function resizeImg(file,max=1024){
   const url=URL.createObjectURL(file);try{const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=url});
   const k=Math.min(1,max/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);
   return c.toDataURL('image/jpeg',.82).split(',')[1]}finally{URL.revokeObjectURL(url)}
 }
-async function analyze(body){
-  openSheet(`<p class="askm">Считаю КБЖУ…</p><p class="sub">Обычно 5–15 секунд</p>`);
-  try{const d=await api('/food',body);if($('#sheet').hidden)return;
-    openSheet(entryForm({n:d.name,g:d.grams,kcal:d.kcal,p:d.protein,f:d.fat,c:d.carbs_net},'Оценка ИИ'+(d.confidence?` (уверенность: ${({low:'низкая',medium:'средняя',high:'высокая'})[d.confidence]||d.confidence})`:'')+'. Проверь и поправь.'+(d.note?' '+d.note:'')))}
-  catch(er){openSheet(`<div class="ph2"><h2>Не получилось</h2><button class="icon" data-act="close" aria-label="Закрыть">×</button></div><p class="note">${esc(er.message)}</p><button class="go" data-act="fman">Ввести вручную</button>`)}
+// Контекст для распознавания: тип питания, свои продукты, что атлет обычно ест.
+function foodHints(){const P=state.profile||{},own=(state.foods||[]).filter(f=>!f.seed).slice(0,40),seen=new Set(),rec=[];
+  for(let i=0;i<10&&rec.length<25;i++)(meals[addD(dkey(Date.now()),-i)]||[]).forEach(e=>{const k=String(e.n).toLowerCase();if(!seen.has(k)&&rec.length<25){seen.add(k);rec.push(`${e.n} ${e.g?Math.round(e.g)+' г ':''}${Math.round(e.kcal)} ккал`)}});
+  return [P.diet?'Тип питания: '+P.diet:'',own.length?'Свои продукты атлета (на 100 г ккал/Б/Ж/У): '+own.map(f=>`${f.n} ${Math.round(f.kcal)}/${r1(f.p)}/${r1(f.f)}/${r1(f.c)}`).join('; '):'',rec.length?'Недавно ел: '+rec.join('; '):''].filter(Boolean).join('\n')}
+const fitOut=()=>fItems.slice(0,10).map(x=>({n:x.n.slice(0,40),g:Math.round(x.g),kcal:r1(x.kcal),p:r1(x.p),f:r1(x.f),c:r1(x.c)}));
+// Распознавание: фото/описание + история уточнений → форма с составом. fx живёт, пока открыта карточка.
+function analyze(body){fx={image:body.image||null,text:body.text||'',fixes:[],prev:null,id:null,tm:null};runFood()}
+async function runFood(){
+  const last=fx.lastForm;
+  openSheet(`<p class="askm">${fx.fixes.length?'Пересчитываю с учётом уточнений…':'Считаю КБЖУ…'}</p><p class="sub">Обычно 10–30 секунд</p>`);
+  try{const d=await api('/food',{...(fx.image?{image:fx.image,media_type:'image/jpeg'}:{}),text:fx.text,hints:foodHints(),fixes:fx.fixes,...(fx.prev?{prev:fx.prev}:{})});
+    if($('#sheet').hidden||!fx)return;
+    fx.prev={name:d.name,grams:d.grams,kcal:d.kcal,items:(d.items||[]).map(x=>({name:x.name,grams:x.grams,kcal:x.kcal}))};
+    const conf=d.confidence?` (уверенность: ${({low:'низкая',medium:'средняя',high:'высокая'})[d.confidence]||d.confidence})`:'';
+    const e={id:fx.id,tm:fx.tm,n:d.name,g:d.grams,kcal:d.kcal,p:d.protein,f:d.fat,c:d.carbs_net,items:d.items};
+    const note='Оценка ИИ'+conf+'. Проверь и поправь.'+(d.note?' '+d.note:'')+(fx.fixes.length?' Учтено уточнений: '+fx.fixes.length+'.':'');
+    fx.lastForm={e,note,q:d.question||''};openSheet(entryForm(e,note,d.question||''))}
+  catch(er){if(fx&&fx.fixes.length&&last){fx.fixes.pop();fx.lastForm=last;openSheet(entryForm(last.e,last.note,last.q));toast(er.message);return}
+    openSheet(`<div class="ph2"><h2>Не получилось</h2><button class="icon" data-act="close" aria-label="Закрыть">×</button></div><p class="note">${esc(er.message)}</p><div class="fin"><button class="go" data-act="fretry">Попробовать снова</button><button class="ghost" data-act="fman">Ввести вручную</button></div>`)}
 }
+function foodFix(){const el=$('#ffix'),t=el?el.value.trim():'';if(!t){toast('Напиши, что поправить');el&&el.focus();return}
+  if(!fx){const id=($('[data-act=fsave]')||{dataset:{}}).dataset.id||null;fx={image:null,text:'',fixes:[],prev:null,id,tm:null}}
+  // текущее состояние формы — тоже контекст: ИИ видит ручные правки
+  fx.tm=($('#etm')||{}).value||fx.tm;
+  fx.prev={name:($('#en')||{}).value||'',grams:num(($('#eg')||{}).value)||0,kcal:num(($('#ek')||{}).value)||0,items:fitOut().map(x=>({name:x.n,grams:x.g,kcal:x.kcal}))};
+  if(!fx.image&&!fx.text)fx.text='Блюдо: '+fx.prev.name+(fx.prev.items.length?' ('+fx.prev.items.map(x=>x.name+' '+x.grams+' г').join(', ')+')':'');
+  fx.fixes.push(t);runFood()}
 
 /* ============ прогресс ============ */
 let chartEx=null,chartRO=null,libF='';
@@ -795,7 +857,7 @@ function render(){
 let askR=null,pickCb=null,pickQ='',pickCat='',editD=null,editI=-1,curFood=null;
 const backH=()=>closeSheet();
 const openSheet=h=>{$('#panel').innerHTML=h;$('#sheet').hidden=false;if(tgv('6.1')){tg.BackButton.offClick(backH);tg.BackButton.onClick(backH);tg.BackButton.show()}};
-const closeSheet=()=>{$('#sheet').hidden=true;$('#panel').innerHTML='';if(tgv('6.1'))tg.BackButton.hide();if(askR){const r=askR;askR=null;r(false)}};
+const closeSheet=()=>{$('#sheet').hidden=true;$('#panel').innerHTML='';fx=null;fItems=[];if(tgv('6.1'))tg.BackButton.hide();if(askR){const r=askR;askR=null;r(false)}};
 const ask=(msg,ok)=>new Promise(r=>{openSheet(`<p class="askm">${esc(msg)}</p><div class="fin"><button class="go" data-act="askok">${esc(ok||'Да')}</button><button class="ghost" data-act="askno">Отмена</button></div>`);askR=r});
 function pickList(){const q=pickQ.trim().toLowerCase();return Object.keys(EX).filter(id=>(!pickCat||EX[id].c===pickCat)&&(!q||EX[id].n.toLowerCase().includes(q)||EX[id].p.some(m=>M[m].toLowerCase().includes(q)))).map(id=>`<button class="pi" data-act="pick" data-id="${esc(id)}"><b>${esc(EX[id].n)}</b><span class="mut">${esc(EX[id].p.map(m=>M[m]).join(', '))}</span></button>`).join('')||'<p class="empty">Ничего не нашлось</p>'}
 const pickerHTML=()=>`<div class="ph2"><h2>Добавить упражнение</h2><button class="icon" data-act="close" aria-label="Закрыть">×</button></div><input id="psearch" placeholder="Поиск: название или мышца" value="${esc(pickQ)}" autocomplete="off"><div class="chips" style="margin-top:10px">${['','push','pull','legs'].map(c=>`<button class="chip${pickCat===c?' on':''}" data-act="pcat" data-c="${c}">${c?CAT[c]:'Все'}</button>`).join('')}</div><div id="plist">${pickList()}</div><button class="add" style="margin-top:12px" data-act="newex">+ Своё упражнение</button>`;
@@ -887,32 +949,37 @@ document.addEventListener('click',async e=>{
   case 'sendcsv':{try{await api('/send',{file:{name:'workouts.csv',content:'﻿'+csv()},text:'Тренировки: '+history.length});toast('CSV отправлен в чат')}catch(er){toast(er.message)}break}
   case 'sendbackup':{try{await api('/send',{file:{name:'ppl-backup-'+dkey(Date.now())+'.json',content:JSON.stringify(backup())},text:'Бэкап трекера'});toast('Бэкап отправлен в чат')}catch(er){toast(er.message)}break}
   case 'mf':libF=b.dataset.m;render();break;
-  case 'askcoach':{if(coachBusy)return;const q=($('#cq')||{}).value||'';coachBusy=true;coachAns='Думаю…';render();
-    try{const r=await api('/coach',{prompt:coachCtx(q.trim())});coachAns=r.text||'Пустой ответ'}catch(er){coachAns=er.message}
+  case 'askcoach':{if(coachBusy||agentBusy)return;const q=(($('#cq')||{}).value||'').trim()||'Что мне тренировать сегодня и на что сделать упор? Ответь коротко.';coachBusy=true;coachAns='Думаю…';render();
+    // Вопрос с главной идёт в тот же чат тренера — с памятью и всей перепиской.
+    const r=await agentSend(q,{home:1});const last=chat[chat.length-1];coachAns=r?(r.text||'Готово — подробности во вкладке «Тренер»'):(last&&last.err?last.t:'Не получилось');
     coachBusy=false;if(view()==='program')render();break}
   case 'fday':{const n=+b.dataset.n,t=dkey(Date.now()),d=addD(foodDay,n);if(d<=t){foodDay=d;render()}break}
   case 'fphoto':if(!state.settings.api){toast('Сначала подключи ИИ-сервер в настройках');location.hash='settings';return}$('#photo').click();break;
   case 'ftext':if(!state.settings.api){toast('Сначала подключи ИИ-сервер в настройках');location.hash='settings';return}
     openSheet(`<div class="ph2"><h2>Опиши, что съел</h2><button class="icon" data-act="close" aria-label="Закрыть">×</button></div><textarea id="ftx" placeholder="3 яйца, жаренные на 10 г сливочного масла, 50 г бекона"></textarea><button class="go" style="margin-top:12px" data-act="ftextgo">Посчитать</button>`);break;
   case 'ftextgo':{const t=$('#ftx').value.trim();if(t)analyze({text:t});break}
-  case 'fman':openSheet(entryForm({}));break;
-  case 'fsave':{const tm=readTm();if(!tm)return;const e={tm,n:$('#en').value.trim()||'Без названия',g:num($('#eg').value)||0,kcal:num($('#ek').value)||0,p:num($('#ep').value)||0,f:num($('#ef').value)||0,c:num($('#ec').value)||0};
+  case 'fman':fx=null;openSheet(entryForm({}));break;
+  case 'ffix':foodFix();break;
+  case 'fretry':if(fx)runFood();break;
+  case 'fitrm':{const k=+b.dataset.k;fItems.splice(k,1);const l=$('#fitl');if(l)l.innerHTML=fitRows();fitTotals();break}
+  case 'fsave':{const tm=readTm();if(!tm)return;const e={tm,n:$('#en').value.trim()||'Без названия',g:num($('#eg').value)||0,kcal:num($('#ek').value)||0,p:num($('#ep').value)||0,f:num($('#ef').value)||0,c:num($('#ec').value)||0,items:fItems.length?fitOut():undefined};
     if(!e.kcal&&!e.p&&!e.f){toast('Заполни хотя бы калории');return}
-    if(b.dataset.id){const L=meals[foodDay]||[],o=L.find(x=>x.id===b.dataset.id);if(o){Object.assign(o,e);sortMeals(L);saveFood(foodDay)}closeSheet();render();break}
+    if(b.dataset.id){const L=meals[foodDay]||[],o=L.find(x=>x.id===b.dataset.id);if(o){Object.assign(o,e);if(!e.items)delete o.items;sortMeals(L);saveFood(foodDay)}closeSheet();render();break}
     if($('#esv').checked){if(e.g>0){const k=100/e.g;state.foods.unshift({id:'f'+Date.now(),n:e.n,kcal:r1(e.kcal*k),p:r1(e.p*k),f:r1(e.f*k),c:r1(e.c*k)});saveCore()}else toast('Чтобы сохранить продукт, укажи граммы')}
     addEntry(e);closeSheet();render();break}
   case 'fprod':openSheet(prodHTML());break;
-  case 'fpick':{curFood=state.foods.find(f=>f.id===b.dataset.id);if(curFood){openSheet(gramsHTML(curFood));updG()}break}
+  case 'fpick':{curFood=foodById(b.dataset.id);if(curFood){openSheet(gramsHTML(curFood));updG()}break}
   case 'faddg':{const tm=readTm();if(!tm)return;const g=num($('#fg').value);if(!(g>0)){toast('Укажи граммы');return}addEntry({...gcalc(curFood,g),tm});closeSheet();render();break}
   case 'fprodDel':{const f=curFood;if(f&&await ask('Удалить «'+f.n+'» из продуктов?','Удалить')){state.foods=state.foods.filter(x=>x!==f);saveCore()}break}
-  case 'fedit':{const e=(meals[foodDay]||[]).find(x=>x.id===b.dataset.id);if(e)openSheet(entryForm(e));break}
+  case 'fedit':{const e=(meals[foodDay]||[]).find(x=>x.id===b.dataset.id);if(e){fx=null;openSheet(entryForm(e))}break}
   case 'fdel':{const L=meals[foodDay];if(L&&L[i]&&await ask('Удалить «'+L[i].n+'»?','Удалить')){L.splice(i,1);saveFood(foodDay);render()}break}
   case 'asend':{const t=$('#aq');if(t){const v=t.value;t.value='';agentSend(v)}break}
   case 'attach':if(!state.settings.api){toast('Сначала подключи ИИ-сервер в настройках');location.hash='settings';return}$('#afile').click();break;
   case 'attrm':agentAtt=null;render();break;
   case 'aq':agentSend(b.dataset.q);break;
   case 'areview':agentSend(REVIEW_Q,{review:true});break;
-  case 'anew':if(await ask('Начать новый разговор? Профиль, цели и программа останутся.','Начать')){chat=[];saveChat();render()}break;
+  case 'memdel':{const m=(state.memory||[])[i];if(m&&await ask('Тренер забудет: «'+m.t+'»','Забыть')){state.memory.splice(i,1);saveCore();render()}break}
+  case 'anew':if(await ask('Начать новый разговор? Профиль, цели, программа и память тренера останутся.','Начать')){chat=[];chatBad=false;saveChat();render()}break;
   case 'aok':case 'ano':case 'aundo':{const m=chat[i],x=m&&m.acts&&m.acts[j];if(!x)return;
     try{if(a==='aok'){applyAct(x);hap('n','success');toast('Применено')}else if(a==='ano')x.st='no';else{undoAct(x);toast('Вернул как было')}}catch(er){toast(er.message)}
     saveChat();render();break}
@@ -934,6 +1001,9 @@ document.addEventListener('input',e=>{
   else if(t.id==='psearch'){pickQ=t.value;$('#plist').innerHTML=pickList()}
   else if(t.id==='fq'){$('#flist').innerHTML=prodList(t.value)}
   else if(t.id==='fg')updG();
+  else if(t.dataset.it){const x=fItems[+t.dataset.k];if(x){if(t.dataset.it==='n')x.n=t.value;else{fitGrams(x,num(t.value)||0);const o=$('#fik'+t.dataset.k);if(o)o.textContent=Math.round(x.kcal)+' ккал';fitTotals()}}}
+  else if(t.id==='eg'&&fItems.length){const S=fItems.reduce((a,x)=>a+x.g,0),g=num(t.value)||0;if(S>0&&g>0){const k=g/S;fItems.forEach(x=>fitGrams(x,x.g*k));
+    fItems.forEach((x,n)=>{const gi=$(`[data-it=g][data-k="${n}"]`),o=$('#fik'+n);if(gi)gi.value=Math.round(x.g);if(o)o.textContent=Math.round(x.kcal)+' ккал'});fitTotals(true)}}
   else if(t.id==='aq'){t.style.height='auto';t.style.height=Math.min(160,t.scrollHeight)+'px'}
   else if(t.dataset.goal){const v=parseInt(t.value);if(v>=0){state.settings.goals[t.dataset.goal]=v;saveCore()}}
   else if(t.id==='apiurl'){state.settings.api=t.value.trim();lss('api',state.settings.api);saveCore(0)}
@@ -945,9 +1015,9 @@ document.addEventListener('change',async e=>{
   if(t.id==='daysel'){state.settings.days=+t.value;saveCore()}
   if(t.id==='autoadj'){state.settings.autoAdj=t.checked;saveCore()}
   if(t.id==='afile'&&t.files&&t.files[0]){const f=t.files[0];t.value='';pickAtt(f)}
-  if(t.id==='photo'&&t.files&&t.files[0]){const f=t.files[0];t.value='';try{const image=await resizeImg(f);analyze({image,media_type:'image/jpeg'})}catch(er){toast('Не удалось прочитать фото')}}
+  if(t.id==='photo'&&t.files&&t.files[0]){const f=t.files[0];t.value='';try{const image=await resizeImg(f,1568);analyze({image,media_type:'image/jpeg'})}catch(er){toast('Не удалось прочитать фото')}}
 });
-document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='wkg'){e.preventDefault();logWeightUI();return}if(e.key==='Escape'&&!$('#sheet').hidden)closeSheet()});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='wkg'){e.preventDefault();logWeightUI();return}if(e.key==='Enter'&&e.target.id==='ffix'){e.preventDefault();foodFix();return}if(e.key==='Escape'&&!$('#sheet').hidden)closeSheet()});
 // Клавиатура на телефоне: прячем нижнюю панель и таймер, поле прокручиваем в видимую область.
 const typing=el=>el&&el.matches&&el.matches('input:not([type=checkbox]):not([type=file]),textarea,select');
 document.addEventListener('focusin',e=>{if(!typing(e.target))return;document.body.classList.add('kb');const el=e.target;setTimeout(()=>{try{el.scrollIntoView({block:'center',behavior:'smooth'})}catch(er){}},300)});
@@ -968,7 +1038,9 @@ window.addEventListener('hashchange',()=>{render();window.scrollTo(0,0)});
     if(!state.settings||!state.settings.api)(state.settings=state.settings||{}).api=lsg('api')||DEFAULT_API;
     const d=defaults();state.settings={...d.settings,...state.settings,goals:{...d.settings.goals,...(state.settings||{}).goals}};state.foods=state.foods||d.foods;state.custom=state.custom||[];state.profile=state.profile||{};state.weights=state.weights||{};
     addCustom();
-    if(keys.includes('chat'))try{const c=await getBlob('chat');if(Array.isArray(c))chat=c}catch(e){}
+    if(keys.includes('chat'))try{const c=await getBlob('chat');if(Array.isArray(c))chat=c;else chatBad=true}catch(e){
+      const c=e.corrupt?await salvageBlob('chat',keys,Array.isArray).catch(()=>null):null;
+      if(c){chat=c;putBlob('chat',c).catch(()=>{})}else{chatBad=true;toast('Переписка с тренером не загрузилась — перезапусти приложение')}}
     for(const k of keys.filter(k=>/^h\d{6}$/.test(k))){try{const a=await getBlob(k);if(Array.isArray(a))history.push(...a)}catch(e){toast('Не прочитались тренировки за '+k.slice(5)+'.'+k.slice(1,5))}}
     history.sort((a,b)=>b.start-a.start);
     for(const k of keys.filter(k=>/^f\d{6}$/.test(k))){try{const o=await getBlob(k);if(o)Object.assign(meals,o)}catch(e){}}
@@ -977,7 +1049,7 @@ window.addEventListener('hashchange',()=>{render();window.scrollTo(0,0)});
   if(!state.welcomed&&!location.hash.slice(1))location.replace('#welcome');
   }catch(e){loadFailed=true;if(!state||!Array.isArray(state.program))state=defaults();toast('Ошибка загрузки: '+e.message)}
   render();
-  setTimeout(async()=>{await pullReview();maybeReview();syncSoon()},1500);
+  setTimeout(async()=>{await recoverReply();await pullReview();maybeReview();syncSoon()},1500);
 })();
 // Telegram держит страницу в кэше: сравниваем себя со свежей версией с сервера и один раз перезагружаемся.
 (async()=>{try{

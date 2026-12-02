@@ -5,7 +5,8 @@
 //   /agent  — {messages, context} → {text, actions}  ИИ-тренер: цель → программа и питание
 //             actions — предложения (профиль, питание, программа, вес); применяет их приложение
 //             только после подтверждения пользователя
-//   /food   — {image, media_type} | {text} → КБЖУ в JSON
+//   /food   — {image?, text?, hints?, prev?, fixes?} → КБЖУ в JSON с разбивкой по ингредиентам
+//   /agent/result — {rid} → ответ тренера, если приложение закрылось, пока он готовился
 //   /send   — {text?, file?:{name,content}} → бот присылает сообщение/файл в твой чат
 //   /sync   — {context, messages, lastReview, enabled} → снимок данных в KV для фонового разбора
 //   /review/pull, /review/ack — забрать и подтвердить готовый фоновый разбор
@@ -19,7 +20,7 @@
 //   MODEL                       — необязательно, по умолчанию claude-sonnet-5-5
 
 export default {
-  async fetch(req, env) {
+  async fetch(req, env, ctx) {
     const cors = {
       'Access-Control-Allow-Origin': env.ALLOWED_ORIGIN || '*',
       'Access-Control-Allow-Methods': 'POST, OPTIONS',
@@ -68,7 +69,19 @@ export default {
           }
           if (blocks.length) last.content = [...blocks, { type: 'text', text: `[вложение: ${name}] ` + last.content }];
         }
-        return json(await runAgent(env, messages, String(body.context || ''), body.mode === 'review'));
+        const rid = /^[\w-]{4,40}$/.test(body.rid || '') ? body.rid : '';
+        // Ответ кладём в KV в waitUntil: если приложение закрыли во время ответа, оно заберёт его при открытии.
+        const job = runAgent(env, messages, String(body.context || ''), body.mode === 'review').then(async r => {
+          if (rid && env.DATA) await env.DATA.put('a:' + user.id, JSON.stringify({ rid, ts: Date.now(), ...r }), { expirationTtl: 3 * 86400 }).catch(() => {});
+          return r;
+        });
+        if (ctx && ctx.waitUntil) ctx.waitUntil(job.catch(() => {}));
+        return json(await job);
+      }
+      if (path === '/agent/result') {
+        if (!env.DATA) return json({ result: null });
+        const r = await env.DATA.get('a:' + user.id, 'json');
+        return json({ result: r && r.rid === body.rid ? r : null });
       }
 
       // Снимок данных для фонового разбора (KV). Приложение шлёт его после изменений.
@@ -96,22 +109,28 @@ export default {
       if (path === '/food') {
         const content = [];
         if (body.image) {
-          if (body.image.length > 4_500_000) return json({ error: 'Фото слишком большое' }, 413);
-          content.push({ type: 'image', source: { type: 'base64', media_type: body.media_type || 'image/jpeg', data: body.image } });
+          if (body.image.length > 7_000_000) return json({ error: 'Фото слишком большое' }, 413);
+          content.push({ type: 'image', source: { type: 'base64', media_type: /^image\/(jpeg|png|webp)$/.test(body.media_type) ? body.media_type : 'image/jpeg', data: body.image } });
         }
         const desc = String(body.text || '').slice(0, 2000);
         if (!content.length && !desc) return json({ error: 'Нужно фото или описание' }, 400);
-        content.push({ type: 'text', text: (desc ? 'Описание: ' + desc + '\n' : '') +
-          'Оцени блюдо целиком (всё, что видно/описано) и верни ТОЛЬКО JSON без пояснений вокруг:\n' +
-          '{"name":"краткое название по-русски","grams":число,"kcal":число,"protein":число,"fat":число,"carbs_net":число,"confidence":"low|medium|high","note":"короткое пояснение допущений по-русски"}\n' +
-          'carbs_net — чистые углеводы (углеводы минус клетчатка). Масса в граммах для всей порции. Если на фото нет еды — верни {"error":"нет еды"}.' });
-        const raw = await claude(env, content, 'Ты нутрициолог. Оцениваешь КБЖУ блюд по фото и описаниям, учитывая масла и соусы. Отвечаешь строго JSON.', 600);
-        const m = raw.match(/\{[\s\S]*\}/);
-        if (!m) return json({ error: 'ИИ не вернул данные' }, 502);
-        const d = JSON.parse(m[0]);
-        if (d.error) return json({ error: d.error }, 422);
-        const n = v => Math.max(0, Math.round((+v || 0) * 10) / 10);
-        return json({ name: String(d.name || 'Блюдо').slice(0, 120), grams: n(d.grams), kcal: n(d.kcal), protein: n(d.protein), fat: n(d.fat), carbs_net: n(d.carbs_net), confidence: d.confidence, note: String(d.note || '').slice(0, 300) });
+        const hints = String(body.hints || '').slice(0, 6000);
+        const fixes = (Array.isArray(body.fixes) ? body.fixes : []).map(f => String(f || '').trim().slice(0, 500)).filter(Boolean).slice(-6);
+        const prev = body.prev ? JSON.stringify(body.prev).slice(0, 4000) : '';
+        content.push({ type: 'text', text:
+          (desc ? 'Описание от атлета: ' + desc + '\n' : '') +
+          (hints ? 'Контекст атлета (используй, если подходит):\n' + hints + '\n' : '') +
+          (prev ? 'Твоя предыдущая оценка этого блюда: ' + prev + '\n' : '') +
+          (fixes.length ? 'Уточнения атлета (это факты, они важнее твоей оценки по фото; учти ВСЕ по порядку):\n' + fixes.map((f, i) => `${i + 1}. ${f}`).join('\n') + '\n' : '') +
+          FOOD_TASK });
+        let d;
+        try { d = await claudeCall(env, { max_tokens: 12000, system: FOOD_SYSTEM, thinking: { type: 'adaptive' }, messages: [{ role: 'user', content }] }); }
+        catch (e) { if (e.status !== 400) throw e; d = await claudeCall(env, { max_tokens: 3000, system: FOOD_SYSTEM, messages: [{ role: 'user', content }] }); }
+        if (d.stop_reason === 'refusal') return json({ error: 'ИИ отказался оценивать это фото' }, 422);
+        const r = parseFood((d.content || []).filter(b => b.type === 'text').map(b => b.text).join(''));
+        if (!r) return json({ error: 'ИИ не вернул данные' }, 502);
+        if (r.error) return json({ error: r.error }, 422);
+        return json(r);
       }
 
       if (path === '/send') {
@@ -244,7 +263,7 @@ async function claudeCall(env, params) {
 // История чата приходит от клиента: только текст, роли user/assistant, первая и последняя — user.
 function cleanMessages(list) {
   const out = [];
-  for (const m of Array.isArray(list) ? list.slice(-40) : []) {
+  for (const m of Array.isArray(list) ? list.slice(-60) : []) {
     const role = m && (m.role === 'user' || m.role === 'assistant') ? m.role : null;
     const text = role && String(m.content || '').trim().slice(0, 8000);
     if (!text) continue;
@@ -255,6 +274,42 @@ function cleanMessages(list) {
   }
   while (out.length && out[out.length - 1].role !== 'user') out.pop();
   return out;
+}
+
+
+const FOOD_SYSTEM = `Ты нутрициолог-диетолог с опытом визуальной оценки порций. Оцениваешь состав и КБЖУ блюд по фото и описаниям для дневника питания спортсмена. Отвечаешь строго JSON.`;
+
+const FOOD_TASK = `Оцени блюдо и верни ТОЛЬКО JSON (без markdown и текста вокруг).
+
+Как оценивать:
+1. Разбери блюдо на компоненты: всё, что видно или описано (мясо/рыба, гарнир, овощи, соус, сыр, хлеб, напиток). Однородное блюдо (суп, плов, салат) — можно 1–4 основных компонента.
+2. Массу каждого компонента оцени по масштабу: обычная тарелка 24–27 см, глубокая 20–22 см, вилка ~19 см, столовая ложка ~15 мл, ладонь ~ 100–120 г мяса. Учитывай толщину и плотность. Если на фото есть упаковка, этикетка или весы — бери цифры оттуда.
+3. Способ готовки: жарка/гриль/фритюр. Добавь скрытые жиры отдельным компонентом (масло для жарки обычно 5–15 г на порцию, заправка салата 10–20 г, сливочный соус и т.п.), если они вероятны.
+4. КБЖУ считай по справочным значениям на 100 г для готового состояния продукта (варёный/жареный), умножай на массу. Не округляй грубо.
+5. Если указаны уточнения атлета — они главнее того, что видно на фото: исправь компоненты и массы в соответствии с ними и пересчитай всё.
+6. Если блюдо похоже на продукт из списка атлета — используй его цифры на 100 г.
+
+Формат:
+{"name":"краткое название по-русски","items":[{"name":"компонент","grams":число,"kcal":число,"protein":число,"fat":число,"carbs_net":число}],"confidence":"low|medium|high","note":"1–2 коротких предложения: ключевые допущения (масса, масло, соус)","question":"один уточняющий вопрос, который сильнее всего изменит оценку, или пустая строка"}
+
+carbs_net — чистые углеводы (углеводы минус клетчатка). Числа — для всей порции компонента. Если на фото нет еды — {"error":"На фото не видно еды"}.`;
+
+// Разбор ответа модели о еде: JSON (может быть в ```), сумма по компонентам — итог.
+function parseFood(raw) {
+  const t = String(raw || '').replace(/```(?:json)?/g, '');
+  const a = t.indexOf('{'), b = t.lastIndexOf('}');
+  if (a < 0 || b <= a) return null;
+  let d;
+  try { d = JSON.parse(t.slice(a, b + 1)); } catch { return null; }
+  if (d.error) return { error: String(d.error).slice(0, 200) };
+  const n = v => { const x = Math.round((+v || 0) * 10) / 10; return x > 0 ? Math.min(x, 20000) : 0; };
+  const items = (Array.isArray(d.items) ? d.items : []).slice(0, 15).map(i => ({ name: String(i.name || 'компонент').slice(0, 60), grams: n(i.grams), kcal: n(i.kcal), protein: n(i.protein), fat: n(i.fat), carbs_net: n(i.carbs_net) }))
+    .filter(i => i.grams || i.kcal);
+  const sum = k => Math.round(items.reduce((s, i) => s + i[k], 0) * 10) / 10;
+  const tot = items.length ? { grams: sum('grams'), kcal: sum('kcal'), protein: sum('protein'), fat: sum('fat'), carbs_net: sum('carbs_net') }
+    : { grams: n(d.grams), kcal: n(d.kcal), protein: n(d.protein), fat: n(d.fat), carbs_net: n(d.carbs_net) };
+  return { name: String(d.name || 'Блюдо').slice(0, 120), ...tot, items, confidence: ['low', 'medium', 'high'].includes(d.confidence) ? d.confidence : undefined,
+    note: String(d.note || '').slice(0, 300), question: String(d.question || '').slice(0, 200) };
 }
 
 const MUSCLES = ['chest', 'shoulders', 'traps', 'lats', 'lowerback', 'biceps', 'triceps', 'forearms', 'abs', 'obliques', 'quads', 'hamstrings', 'glutes', 'calves'];
@@ -268,8 +323,9 @@ const AGENT_SYSTEM = `Ты — персональный тренер по сил
 2. Когда данных хватает — сохрани профиль (update_profile), рассчитай калории и БЖУ и предложи их (set_nutrition_goals), предложи программу (set_program). Объясни расчёт в 2–4 строках: какая формула, какой дефицит/профицит и почему.
 3. При пересмотре опирайся на факты из трекера: тренд веса (среднее за неделю, а не один замер), соблюдение калорий и белка, рост рабочих весов/повторов, пропуски. Меняй план небольшими шагами (калории ±100–250 ккал, объём ±2–4 подхода на мышцу в неделю) и говори, что именно изменилось и почему.
 4. Когда атлет пишет вес — вызывай log_weight.
-6. Атлет может прикрепить фото или файл: скрин умных весов или InBody, Whoop/Garmin, этикетку продукта, анализы, выгрузку CSV. Внимательно прочитай цифры с изображения, перечисли, что увидел, и интерпретируй относительно цели и динамики. Вес и состав тела со скрина весов сохрани через log_weight (с датой замера, если она видна). Если цифры нечитаемы — скажи, что именно не разобрал. По анализам крови не ставь диагнозов — только общие пояснения и совет обсудить с врачом.
 5. Если тип питания в профиле задан (например, кето) — соблюдай его ограничения в рекомендациях.
+6. Атлет может прикрепить фото или файл: скрин умных весов или InBody, Whoop/Garmin, этикетку продукта, анализы, выгрузку CSV. Внимательно прочитай цифры с изображения, перечисли, что увидел, и интерпретируй относительно цели и динамики. Вес и состав тела со скрина весов сохрани через log_weight (с датой замера, если она видна). Если цифры нечитаемы — скажи, что именно не разобрал. По анализам крови не ставь диагнозов — только общие пояснения и совет обсудить с врачом.
+7. Память: переписка в чате ограничена последними сообщениями, старое уходит. Всё важное и долгоживущее, что атлет сообщил (предпочтения и нелюбимые продукты/упражнения, травмы и самочувствие, график, оборудование зала, договорённости, ощущения от программы), сохраняй через remember — коротким фактом с сутью. Не дублируй то, что уже есть в «Памяти тренера» или профиле. Если факт устарел — передай его в forget.
 
 Инструменты не применяют изменения сразу: атлет увидит карточку и нажмёт «Применить». Поэтому всегда сначала коротко напиши словами, что предлагаешь, и потом вызывай инструмент. Для программы используй только id упражнений из библиотеки в данных; если нужного упражнения нет — добавь его через new_exercises в set_program.
 
@@ -296,6 +352,18 @@ const REVIEW_SYSTEM = `Сейчас режим ЕЖЕНЕДЕЛЬНОГО РАЗ
 Ответ (до 250 слов): «Итоги недели» — 3–5 пунктов с цифрами; «Что меняю на следующий цикл» — конкретно: упражнение, было → стало; питание, было → стало; «Фокус недели» — 1–2 пункта.`;
 
 const AGENT_TOOLS = [
+  {
+    name: 'remember',
+    description: 'Сохранить в долговременную память тренера важные факты об атлете, которые нужны в будущих разговорах. Применяется сразу.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        facts: { type: 'array', items: { type: 'string' }, description: 'Короткие факты, каждый до 200 символов' },
+        forget: { type: 'array', items: { type: 'string' }, description: 'Точный текст устаревших фактов из памяти, которые нужно удалить' },
+      },
+      additionalProperties: false,
+    },
+  },
   {
     name: 'update_profile',
     description: 'Сохранить или обновить профиль атлета и его цель. Передавай только поля, которые узнал или которые изменились.',

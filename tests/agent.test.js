@@ -91,7 +91,7 @@ const click=(d,s)=>{const e=typeof s==='string'?d.querySelector(s):s;if(!e)throw
   ({w,d,sent,setReply}=boot(ls));await sleep(300);
   assert.strictEqual(d.querySelectorAll('.msg').length,8);
   assert.strictEqual(w.eval('state.profile.diet'),'строгое кето');
-  assert.ok(w.eval('coachCtx("")').includes('Питание: строгое кето'),'быстрый тренер видит питание из профиля');
+  assert.ok(w.eval("agentCtx()").includes("строгое кето"),"тренер видит питание из профиля");
   // 6) Еда: время обязательно, запись можно поправить; в контексте тренера — время приёма
   w.location.hash='food';await sleep(50);
   click(d,'[data-act=fday][data-n="-1"]');await sleep(20);
@@ -156,6 +156,60 @@ const click=(d,s)=>{const e=typeof s==='string'?d.querySelector(s):s;if(!e)throw
   const scrolls=[];w.scrollTo=(x,y)=>scrolls.push(y);
   w.location.hash='food';await sleep(30);scrolls.length=0;w.location.hash='agent';await sleep(200);
   assert.ok(scrolls.length&&scrolls.every(y=>y===w.document.documentElement.scrollHeight||y===w.document.body.scrollHeight),'прокрутка вниз при входе');
+
+  // 11) Еда по фото: состав редактируется, итог пересчитывается; уточнение уходит в ИИ вместе с прошлой оценкой
+  const fq=[];w.fetch=async(url,o)=>{const b=JSON.parse(o.body);fq.push({url,b});
+    const items=b.fixes&&b.fixes.length?[{name:'Курица гриль',grams:200,kcal:330,protein:62,fat:7.2,carbs_net:0},{name:'Брокколи',grams:100,kcal:34,protein:2.8,fat:0.4,carbs_net:4}]
+      :[{name:'Курица гриль',grams:150,kcal:248,protein:46.5,fat:5.4,carbs_net:0},{name:'Брокколи',grams:100,kcal:34,protein:2.8,fat:0.4,carbs_net:4},{name:'Масло',grams:10,kcal:88,protein:0,fat:10,carbs_net:0}];
+    const sum=k=>items.reduce((a,x)=>a+x[k],0);
+    return new Response(JSON.stringify({name:'Курица с брокколи',grams:sum('grams'),kcal:sum('kcal'),protein:sum('protein'),fat:sum('fat'),carbs_net:sum('carbs_net'),items,confidence:'medium',note:'масло 10 г',question:'Жарили на масле?'}),{status:200})};
+  w.location.hash='food';await sleep(30);
+  w.eval("state.profile.diet='строгое кето'");w.eval("state.foods.push({id:'fmy',n:'Мой сыр',kcal:350,p:25,f:27,c:1})");
+  w.eval("analyze({image:'aGVsbG8=',media_type:'image/jpeg'})");await sleep(80);
+assert.ok(fq[0].b.hints.includes('Мой сыр 350/25/27/1')&&fq[0].b.hints.includes('строгое кето'),'в распознавание уходят свои продукты и тип питания');
+  assert.strictEqual(d.querySelectorAll('.fir').length,3,'состав из 3 компонентов');
+  assert.ok(d.querySelector('.fq').textContent.includes('Жарили на масле?'),'вопрос ИИ показан');
+  assert.strictEqual(d.querySelector('#ek').value,'370');
+  const g0=d.querySelector('[data-it=g][data-k="0"]');g0.value='300';g0.dispatchEvent(new w.Event('input',{bubbles:true}));
+  assert.strictEqual(d.querySelector('#ek').value,String(Math.round(248*2+34+88)),'курица ×2 — итог пересчитан');
+  assert.strictEqual(d.querySelector('#eg').value,'410');
+  click(d,'[data-act=fitrm][data-k="2"]');assert.strictEqual(d.querySelector('#ek').value,String(Math.round(248*2+34)),'масло убрано');
+  const eg=d.querySelector('#eg');eg.value='200';eg.dispatchEvent(new w.Event('input',{bubbles:true}));
+  assert.strictEqual(d.querySelector('[data-it=g][data-k="0"]').value,'150','общая масса масштабирует компоненты');
+  d.querySelector('#ffix').value='масла не было, курицы 200 г';click(d,'[data-act=ffix]');await sleep(80);
+  const fr=fq.at(-1).b;assert.deepStrictEqual(fr.fixes,['масла не было, курицы 200 г']);assert.ok(fr.image,'фото уходит повторно');
+  assert.strictEqual(fr.prev.items.length,2,'ИИ видит текущий (ручной) состав');
+  d.querySelector('#ffix').value='брокколи 100 г';click(d,'[data-act=ffix]');await sleep(80);
+  assert.strictEqual(fq.at(-1).b.fixes.length,2,'уточнения копятся');
+  assert.strictEqual(d.querySelector('#ek').value,'364');
+  d.querySelector('#etm').value='13:30';click(d,'[data-act=fsave]');await sleep(30);
+  const saved=w.eval("JSON.stringify((meals[foodDay]||[]).find(e=>e.n==='Курица с брокколи'))");
+  assert.ok(JSON.parse(saved).items.length===2,'состав сохранён в записи');
+  click(d,[...d.querySelectorAll('.ftm')].find(b=>b.textContent==='13:30'));await sleep(20);
+  assert.strictEqual(d.querySelectorAll('.fir').length,2,'при правке записи состав снова редактируется');
+  w.eval('closeSheet()');
+  // справочник: поиск по нескольким словам
+  click(d,'[data-act=fprod]');const q=d.querySelector('#fq');q.value='куриная грудка';q.dispatchEvent(new w.Event('input',{bubbles:true}));
+  assert.ok(d.querySelectorAll('#flist .pi').length>=2&&d.querySelector('#flist').textContent.includes('Справочник'));
+  assert.ok(w.eval('LIB.length')>=150,'справочник большой');w.eval('closeSheet()');
+  // 12) Память тренера: remember применяется сам, видна в контексте и переживает «Новый разговор»
+  w.fetch=async()=>new Response(JSON.stringify({text:'Запомнил.',actions:[{id:'m1',name:'remember',input:{facts:['Не любит выпады','Колено ноет на разгибаниях']}}]}),{status:200});
+  w.location.hash='agent';await sleep(30);await w.eval("agentSend('Не люблю выпады, и колено ноет на разгибаниях')");
+  assert.strictEqual(w.eval('state.memory.length'),2);
+  assert.ok(w.eval('agentCtx()').includes('Не любит выпады'));
+  w.fetch=async()=>new Response(JSON.stringify({text:'Ок.',actions:[{id:'m2',name:'remember',input:{forget:['Колено ноет на разгибаниях']}}]}),{status:200});
+  await w.eval("agentSend('Колено прошло')");assert.strictEqual(w.eval('state.memory.length'),1,'устаревший факт удалён');
+  w.eval('chat=[]');w.eval('render()');assert.ok(d.querySelector('.mem').textContent.includes('Не любит выпады'),'память видна после очистки чата');
+  // 13) Вопрос с главной идёт в общий чат; ответ, потерянный при закрытии, забирается с сервера
+  let ag=null;w.fetch=async(url,o)=>{const b=JSON.parse(o.body);if(url.endsWith('/agent'))ag=b;return new Response(JSON.stringify({text:'Сегодня грудь.',actions:[]}),{status:200})};
+  w.location.hash='program';await sleep(30);d.querySelector('#cq').value='Что сегодня?';click(d,'[data-act=askcoach]');await sleep(80);
+  assert.ok(ag&&ag.rid&&ag.messages.at(-1).content==='Что сегодня?','вопрос с главной — в тот же чат');
+  assert.strictEqual(d.querySelector('#cout').textContent,'Сегодня грудь.');
+  assert.ok(w.eval("chat.some(m=>m.home&&m.t==='Что сегодня?')"));
+  w.eval("chat.push({r:'u',t:'Вопрос перед закрытием',ts:Date.now(),rid:'qlost1',pend:1})");
+  w.fetch=async(url,o)=>{const b=JSON.parse(o.body);return new Response(JSON.stringify(url.endsWith('/agent/result')&&b.rid==='qlost1'?{result:{rid:'qlost1',text:'Ответ, который не дошёл',actions:[]}}:{}),{status:200})};
+  await w.eval('recoverReply()');assert.strictEqual(w.eval('chat.at(-1).t'),'Ответ, который не дошёл','ответ восстановлен');
+  assert.ok(!w.eval('chat.at(-2).pend'));
   console.log('agent tests: OK');
   process.exit(0);
 })().catch(e=>{console.error('FAIL',e);process.exit(1)});

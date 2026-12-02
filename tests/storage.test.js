@@ -86,5 +86,19 @@ const input=(w,sel,v)=>{const e=w.document.querySelector(sel);e.value=v;e.dispat
   w=boot(c5,'history');await sleep(300);
   assert.ok(!w.document.querySelector('[data-act=corereset]'),'после сброса всё читается');
   assert.strictEqual(w.eval('history.length'),1);
+
+  // 9) Переписка тренера повреждена: прежняя целая версия восстанавливается; если её нет — чат не перезаписывается
+  const c6=cloud();c6.db.core=c4.db.core;Object.keys(c4.db).filter(k=>k.startsWith('core_')).forEach(k=>c6.db[k]=c4.db[k]);
+  const oldChat=JSON.stringify([{r:'u',t:'старый вопрос',ts:1},{r:'a',t:'старый ответ',ts:2}]);
+  c6.db.chat='bad.2';c6.db.chat_bad_0='[{"r":"u"';c6.db.chat_ok_0=oldChat;
+  w=boot(c6,'agent');await sleep(300);
+  assert.strictEqual(w.eval('chat.length'),2,'чат восстановлен из прежней версии');
+  const c7=cloud();c7.db.core=c4.db.core;Object.keys(c4.db).filter(k=>k.startsWith('core_')).forEach(k=>c7.db[k]=c4.db[k]);
+  c7.db.chat='bad.2';c7.db.chat_bad_0='[{"r":"u"';
+  w=boot(c7,'agent');await sleep(300);
+  assert.ok(w.eval('chatBad'),'чат помечен как не загруженный');
+  assert.ok(w.document.body.textContent.includes('Переписка не загрузилась'));
+  w.eval("chat.push({r:'u',t:'новое',ts:3});saveChat();flush()");await sleep(100);
+  assert.strictEqual(c7.db.chat,'bad.2','старая переписка не затёрта');
   console.log('storage tests: OK');process.exit(0);
 })().catch(e=>{console.error('FAIL',e);process.exit(1)});

@@ -20,7 +20,7 @@ const txt=s=>(d.querySelector(s)||{}).textContent?.replace(/\s+/g,' ').trim();
  w.location.hash='history';await sleep(50);console.log('history items:',d.querySelectorAll('details.hs').length,txt('.tile'));
  // food
  w.location.hash='food';await sleep(50);
- click('[data-act=fprod]');click('[data-act=fpick][data-id=sf0]');const g=d.querySelector('#fg');g.value='150';g.dispatchEvent(new w.Event('input',{bubbles:true}));console.log('grams calc:',txt('#fgres'));
+ click('[data-act=fprod]');click('[data-act=fpick][data-id=L0]');const g=d.querySelector('#fg');g.value='150';g.dispatchEvent(new w.Event('input',{bubbles:true}));console.log('grams calc:',txt('#fgres'));
  click('[data-act=faddg]');await sleep(20);
  click('[data-act=fman]');d.querySelector('#en').value='Протеин';d.querySelector('#eg').value='30';d.querySelector('#ek').value='111';d.querySelector('#ep').value='25';d.querySelector('#esv').checked=true;click('[data-act=fsave]');await sleep(20);
  console.log('food kc:',txt('.kc'),'| entries',d.querySelectorAll('.fe').length,'| macros',txt('.macros'));
