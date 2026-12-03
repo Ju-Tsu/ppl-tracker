@@ -9,10 +9,10 @@
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:dark;--bg:#000000;--card:#0f0f10;--card2:#1c1c1f;--line:#26262a;--ink:#ffffff;--mute:#8b8b92;--green:#c4f135;--green2:#d6ff5c;--on:#000000;--up:#2ccf78;--blue:#c4f135;--bluebg:#151a08;--red:#f0464d;--amber:#f5b84a;
---st:max(var(--tg-safe-area-inset-top,0px),env(safe-area-inset-top,0px));--sb:max(var(--tg-safe-area-inset-bottom,0px),env(safe-area-inset-bottom,0px))}
+--st:max(var(--tg-safe-area-inset-top,0px),env(safe-area-inset-top,0px));--sb:max(var(--tg-safe-area-inset-bottom,0px),env(safe-area-inset-bottom,0px));--ct:calc(var(--st) + var(--tg-content-safe-area-inset-top,0px))}
 *{box-sizing:border-box;min-width:0}
 html,body{background:var(--bg)}
-body{margin:0;color:var(--ink);font:16px/1.5 Manrope,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent;padding-top:calc(var(--st) + var(--tg-content-safe-area-inset-top,0px))}
+body{margin:0;color:var(--ink);font:16px/1.5 Manrope,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent;padding-top:var(--ct)}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer;border:0;background:none}
 button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
@@ -150,7 +150,7 @@ details.hs .srow{padding:0 16px 14px}
 .rbar i{display:block;height:100%;background:var(--green2);width:100%}
 .sheet{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:10;display:flex;align-items:flex-end;justify-content:center}
 .sheet[hidden]{display:none}
-.panel{background:#0f0f10;border:1px solid var(--line);border-radius:24px 24px 0 0;width:min(720px,100%);max-height:min(88vh,calc(var(--tg-viewport-height,100vh) - 16px));overflow-y:auto;padding:18px 16px calc(18px + var(--sb));animation:up .22s ease-out}
+.panel{background:#0f0f10;border:1px solid var(--line);border-radius:24px 24px 0 0;width:min(720px,100%);max-height:min(88vh,calc(var(--tg-viewport-height,100vh) - 16px - var(--ct)));overflow-y:auto;padding:18px 16px calc(18px + var(--sb));animation:up .22s ease-out}
 @keyframes up{from{transform:translateY(30px);opacity:0}}
 @media(prefers-reduced-motion:reduce){.panel{animation:none}}
 .ph2{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:10px}
@@ -169,7 +169,7 @@ details.hs .srow{padding:0 16px 14px}
 .pi{display:grid;text-align:left;width:100%;padding:12px 4px;border-top:1px solid var(--line)}
 .askm{font-size:18px;font-weight:600;margin:6px 0 16px}
 .note{font-size:13px;color:var(--mute);background:var(--card2);border-radius:12px;padding:10px 12px;margin:0 0 12px}
-.toast{position:fixed;top:calc(14px + var(--st));left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-weight:600;font-size:14px;z-index:20;max-width:calc(100% - 24px)}
+.toast{position:fixed;top:calc(14px + var(--ct));left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-weight:600;font-size:14px;z-index:20;max-width:calc(100% - 24px)}
 .toast[hidden]{display:none}
 .agw{display:flex;align-items:center;gap:10px}.agw>div{flex:1;display:grid}.agw b{font-size:20px}
 .agw input{width:5.5em;min-height:40px;border:0;border-radius:12px;background:var(--card2);padding:0 10px;font-size:16px;text-align:center}
@@ -233,6 +233,8 @@ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const num=v=>parseFloat(String(v).replace(',','.'));
 const hap=(k,t)=>{try{if(!tgv('6.1'))return;k==='n'?tg.HapticFeedback.notificationOccurred(t):k==='s'?tg.HapticFeedback.selectionChanged():tg.HapticFeedback.impactOccurred(t||'light')}catch(e){}};
 if(tg){try{tg.ready();tg.expand();if(tgv('6.1')){tg.setHeaderColor('#000000');tg.setBackgroundColor('#000000')}if(tgv('7.10'))tg.setBottomBarColor('#000000');if(tgv('7.7'))tg.disableVerticalSwipes()}catch(e){}}
+/* полноэкранный режим без полосы Telegram (Bot API 8.0, только телефоны); отступы — --ct/--sb из --tg-*safe-area-inset-* */
+if(tgv('8.0')&&tg.requestFullscreen&&/^(ios|android)/.test(tg.platform||'')&&!tg.isFullscreen){try{tg.onEvent('fullscreenFailed',()=>{});tg.requestFullscreen()}catch(e){}}
 /* иконка на экране «Домой» (Bot API 8.0): статус unsupported|unknown|added|missed */
 let homeSt='';
 if(tgv('8.0')&&tg.checkHomeScreenStatus){try{tg.checkHomeScreenStatus(st=>{homeSt=st||'';try{if(view()==='settings')render()}catch(e){}});tg.onEvent('homeScreenAdded',()=>{homeSt='added';toast('Иконка добавлена на экран «Домой»');try{if(view()==='settings')render()}catch(e){}})}catch(e){}}
