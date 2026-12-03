@@ -233,6 +233,9 @@ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const num=v=>parseFloat(String(v).replace(',','.'));
 const hap=(k,t)=>{try{if(!tgv('6.1'))return;k==='n'?tg.HapticFeedback.notificationOccurred(t):k==='s'?tg.HapticFeedback.selectionChanged():tg.HapticFeedback.impactOccurred(t||'light')}catch(e){}};
 if(tg){try{tg.ready();tg.expand();if(tgv('6.1')){tg.setHeaderColor('#000000');tg.setBackgroundColor('#000000')}if(tgv('7.10'))tg.setBottomBarColor('#000000');if(tgv('7.7'))tg.disableVerticalSwipes()}catch(e){}}
+/* иконка на экране «Домой» (Bot API 8.0): статус unsupported|unknown|added|missed */
+let homeSt='';
+if(tgv('8.0')&&tg.checkHomeScreenStatus){try{tg.checkHomeScreenStatus(st=>{homeSt=st||'';try{if(view()==='settings')render()}catch(e){}});tg.onEvent('homeScreenAdded',()=>{homeSt='added';toast('Иконка добавлена на экран «Домой»');try{if(view()==='settings')render()}catch(e){}})}catch(e){}}
 
 const M={chest:'Грудь',shoulders:'Плечи',traps:'Трапеции',lats:'Широчайшие',lowerback:'Поясница',biceps:'Бицепс',triceps:'Трицепс',forearms:'Предплечья',abs:'Пресс',obliques:'Косые',quads:'Квадрицепс',hamstrings:'Бицепс бедра',glutes:'Ягодицы',calves:'Икры'};
 const CAT={push:'Push',pull:'Pull',legs:'Legs'};
@@ -831,6 +834,7 @@ function vSettings(){
   <label style="display:grid"><input class="wide" id="apiurl" placeholder="https://ppl-coach.имя.workers.dev" value="${esc(S.api)}" autocomplete="off"></label>
   ${u?`<p class="sub">Твой Telegram ID для настройки сервера: <b style="color:var(--ink)">${esc(u.id)}</b></p>`:''}
   <div class="srow"><button class="ghost sm" data-act="apitest">Проверить связь</button></div></section>
+  ${homeSt&&homeSt!=='unsupported'?`<section class="card set"><h2>Иконка на экране «Домой»</h2><p class="sub" style="margin-top:6px">${homeSt==='added'?'Иконка уже добавлена — трекер открывается с экрана телефона.':'Трекер будет открываться с экрана телефона одним нажатием, как отдельное приложение.'}</p>${homeSt==='added'?'':`<div class="srow"><button class="ghost sm" data-act="homeadd">Добавить на экран «Домой»</button></div>`}</section>`:''}
   <section class="card set"><h2>Данные</h2>${CS&&cloudKeys?`<p class="sub" style="margin-top:6px">Облако Telegram: занято ${cloudKeys} из 1024 ключей</p>`:''}<div class="srow"><button class="ghost sm" data-act="sendbackup">${ICON.send} Бэкап в чат</button><button class="ghost sm" data-act="export">Скопировать бэкап</button><button class="ghost sm" data-act="importopen">Импорт</button></div></section>`;
 }
 
@@ -963,6 +967,7 @@ document.addEventListener('click',async e=>{
   case 'hdel':{const h=history.find(x=>x.id===b.dataset.id);if(h&&await ask('Удалить эту запись?','Удалить')){history=history.filter(x=>x!==h);saveHist(h.start);render()}break}
   case 'hsend':{const h=history.find(x=>x.id===b.dataset.id);if(h)share(sessionText(h));break}
   case 'sendcsv':{try{await api('/send',{file:{name:'workouts.csv',content:'﻿'+csv()},text:'Тренировки: '+history.length});toast('CSV отправлен в чат')}catch(er){toast(er.message)}break}
+  case 'homeadd':{try{tg.addToHomeScreen()}catch(er){toast('Telegram не смог добавить иконку')}break}
   case 'sendbackup':{try{await api('/send',{file:{name:'ppl-backup-'+dkey(Date.now())+'.json',content:JSON.stringify(backup())},text:'Бэкап трекера'});toast('Бэкап отправлен в чат')}catch(er){toast(er.message)}break}
   case 'mf':libF=b.dataset.m;render();break;
   case 'askcoach':{if(coachBusy||agentBusy)return;const q=(($('#cq')||{}).value||'').trim()||'Что мне тренировать сегодня и на что сделать упор? Ответь коротко.';coachBusy=true;coachAns='Думаю…';render();
